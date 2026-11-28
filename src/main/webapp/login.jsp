@@ -1,100 +1,77 @@
-<%--
-  登录页面 — 所有角色共用
-
-  提交到 /check_login 做身份验证，支持验证码刷新、「记住我」和忘记密码跳转。
---%>
 <%@ page import="util.SecurityUtil" %>
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%
+    String error = request.getParameter("error");
+    String message = "";
+    if (error != null) {
+        switch (error) {
+            case "empty":      message = "请输入账号和密码。"; break;
+            case "code_empty": message = "请输入图片中的 4 位数字。"; break;
+            case "code_wrong": message = "验证码有误或已过期，请按新图片重新输入。"; break;
+            case "credential": message = "账号或密码有误，请检查后重试。"; break;
+            case "system":     message = "系统暂时无法登录，请稍后重试。"; break;
+        }
+    }
+%>
 <!DOCTYPE html>
-<html>
+<html lang="zh-CN">
 <head>
-    <meta charset="utf-8" />
+    <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>教务管理系统</title>
-    <link href="resources/css/login.css" type="text/css" rel="stylesheet" />
+    <title>账号登录 · 教务管理系统</title>
+    <link href="resources/css/login.css" rel="stylesheet">
 </head>
 <body>
-<script>
-    /**
-     * 登录表单前端校验
-     * 检查账号、密码、验证码是否为空
-     * @param form - 登录表单对象
-     * @returns {boolean} - 校验通过返回 true，否则返回 false 并弹出提示
-     */
-    function check(form){
-        if (form.user.value === "") {
-            alert("请输入账号！");
-            return false;
-        }
-        if (form.password.value === "") {
-            alert("请输入密码！");
-            return false;
-        }
-        if (form.code.value === "") {
-            alert("请输入验证码！");
-            return false;
-        }
-        return true;
-    }
-
-    /**
-     * 刷新验证码图片
-     * 通过在 URL 后追加随机参数绕过浏览器缓存，强制重新加载验证码
-     */
-    function refreshCode() {
-        document.getElementById("codeImg").src = "code.jsp?" + Math.random();
-    }
-</script>
-<!-- 登录页面容器 -->
-<div class="login-container">
-    <!-- 左侧横幅区域：展示系统名称和功能介绍 -->
-    <div class="login-banner">
-        <div class="banner-content">
-            <div class="banner-icon"></div>
-            <h1>教务管理系统</h1>
-            <p>高效、便捷的教学管理平台<br>为师生提供优质的服务体验</p>
-            <!-- 系统功能列表 -->
-            <div class="banner-features">
-                <div class="feature-item">学生信息管理</div>
-                <div class="feature-item">教师信息管理</div>
-                <div class="feature-item">成绩录入查询</div>
+<main class="login-container">
+    <header class="login-banner">
+        <h1>教务管理系统</h1>
+        <dl class="role-guide">
+            <dt>学生</dt><dd>查看个人成绩与教学公告</dd>
+            <dt>教师</dt><dd>维护学生信息，录入与统计成绩</dd>
+            <dt>管理员</dt><dd>管理教师账号与操作日志</dd>
+        </dl>
+    </header>
+    <section class="login-box" aria-labelledby="login-title">
+        <h2 id="login-title">账号登录</h2>
+        <% if (!message.isEmpty()) { %>
+        <p class="login-error" role="alert"><%= message %></p>
+        <% } %>
+        <form action="${pageContext.request.contextPath}/check_login" method="post">
+            <input type="hidden" name="csrf_token" value="<%= SecurityUtil.refreshCsrfToken(session) %>">
+            <div class="field">
+                <label for="user">账号</label>
+                <input id="user" type="text" name="user" placeholder="学号、教师号或管理员账号" autocomplete="username" required>
             </div>
-        </div>
-    </div>
-    <!-- 右侧登录表单区域 -->
-    <div class="login-box">
-        <h2>账号登录</h2>
-        <p class="subtitle">欢迎回来，请登录您的账号</p>
-        <!-- 登录表单：提交到 check_login Servlet，提交前调用 check() 进行前端校验 -->
-        <form action="${pageContext.request.contextPath}/check_login" method="post" onsubmit="return check(this)">
-            <input type="hidden" name="csrf_token" value="<%= SecurityUtil.refreshCsrfToken(session) %>" />
-            <!-- 账号输入 -->
-            <div class="input-group">
-                <span class="input-icon"></span>
-                <input type="text" name="user" placeholder="请输入账号">
+            <div class="field">
+                <label for="password">密码</label>
+                <input id="password" type="password" name="password" autocomplete="current-password" required>
             </div>
-            <!-- 密码输入 -->
-            <div class="input-group">
-                <span class="input-icon"></span>
-                <input type="password" name="password" placeholder="请输入密码">
+            <div class="field">
+                <label for="code">验证码</label>
+                <div class="code-row">
+                    <input id="code" type="text" name="code" placeholder="4 位数字" inputmode="numeric" maxlength="4"
+                           pattern="[0-9]{4}" autocomplete="off" required>
+                    <button class="code-refresh" type="button" aria-label="更换验证码图片" onclick="refreshCode()">
+                        <img id="codeImg" src="code.jsp" width="80" height="30" alt="图形验证码">
+                        <span>换一张</span>
+                    </button>
+                </div>
             </div>
-            <!-- 验证码输入及图片（点击图片可刷新验证码） -->
-            <div class="input-group code-group">
-                <span class="input-icon"></span>
-                <input type="text" name="code" placeholder="请输入验证码" maxlength="4">
-                <img id="codeImg" src="code.jsp" onclick="refreshCode()" alt="验证码" title="点击刷新验证码">
-            </div>
-            <!-- 记住我复选框和忘记密码链接 -->
             <div class="extra">
-                <label>
-                    <input type="checkbox" name="remember" value="true">记住我
-                </label>
+                <label><input type="checkbox" name="remember" value="true">记住我</label>
                 <a href="forget.jsp">忘记密码</a>
             </div>
-            <!-- 登录提交按钮 -->
-            <input type="submit" value="登录" class="login-btn" />
+            <button type="submit" class="login-btn">登录</button>
         </form>
-    </div>
-</div>
+    </section>
+</main>
+<script>
+    function refreshCode() {
+        document.getElementById("codeImg").src = "code.jsp?" + Math.random();
+        var input = document.getElementById("code");
+        input.value = "";
+        input.focus();
+    }
+</script>
 </body>
 </html>

@@ -1,8 +1,15 @@
 # 教务管理系统 StudentManager
 
-基于 Java Web 的教务管理平台，支持**管理员**、**教师**、**学生**三种角色，涵盖学生管理、成绩管理、公告发布、操作审计、成绩统计、PDF/Excel 导出等功能。
+学生可以查询四科成绩并下载 PDF 成绩单，教师可以录入成绩、查看班级统计并导出 Excel，管理员可以维护教师账号、查看操作日志。三种角色共用一个登录入口。
 
-> 仓库地址：[https://github.com/SpikeQin/StudentManager](https://github.com/SpikeQin/StudentManager)
+![桌面登录页，展示三种角色及账号、密码和验证码输入框](docs/screenshots/login.png)
+
+## 从一次成绩录入看系统
+
+以教师身份打开成绩管理页，修改一名学生的分数，再进入「统计看板」查看该科的分数段分布。用对应学生账号登录，可以看到更新后的成绩并下载成绩单。
+
+- **教师如何查成绩？** 成绩列表分页联查学生表与成绩表，一次查询取回学号、姓名、专业和四科成绩。[成绩查询代码](src/main/java/dao/ScoreD.java)
+- **统计图如何生成？** 服务端按科目分别累计成绩、及格人数、优秀人数和五个分数段的人数，再将统计结果交给 JSP 绘图。[统计逻辑](src/main/java/servlet/score_statistics.java) · [统计页面](src/main/webapp/teacher/statistics.jsp)
 
 ---
 
@@ -32,28 +39,22 @@
 
 ### 部署步骤
 
-```bash
-# 1. 克隆项目
+在终端克隆项目，进入仓库根目录。
+
+```shell
 git clone https://github.com/SpikeQin/StudentManager.git
 cd StudentManager
-
-# 2. 初始化数据库
-mysql -u root -p < student_manager.sql
-
-# 3. 配置数据库连接
-# 创建 src/main/resources/db.properties，内容如下：
-#   db.driver=com.mysql.cj.jdbc.Driver
-#   db.url=jdbc:mysql://localhost:3306/student_manager?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
-#   db.username=root
-#   db.password=你的密码
-# 注：db.properties 已加入 .gitignore，不会提交到仓库
-
-# 4. 构建 WAR 包
-mvn clean package
-
-# 5. 部署到 Tomcat 的 webapps/ 目录，启动后访问：
-# http://localhost:8080/student-manager/login.jsp
 ```
+
+1. **初始化演示数据库。** 在仓库根目录运行 `mysql --default-character-set=utf8mb4 -u root -p`，进入 MySQL 后执行下面的命令。脚本会重建 `student_manager` 中的业务表并写入演示数据，请使用专用的本地数据库实例。
+
+   ```sql
+   SOURCE student_manager.sql
+   ```
+
+2. **配置数据库连接。** 复制 [db.properties.example](src/main/resources/db.properties.example)，在同一目录将副本命名为 `db.properties`。按本机环境填写 `db.url`、`db.username` 和 `db.password`。Git 会忽略这个副本，Maven 会将其打入 WAR。
+
+3. **构建并部署。** 运行 `mvn clean package`，将生成的 `target/student-manager.war` 复制到 Tomcat 的 `webapps/` 目录。启动 Tomcat 后打开 [登录页](http://localhost:8080/student-manager/login.jsp)，使用下方的[演示账号](#默认账号)登录。
 
 ### 头像持久化
 
@@ -189,8 +190,8 @@ StudentManager/
 | 退出登录 | 清除 Session 和 Cookie |
 | 密码安全 | PBKDF2 哈希存储；旧版明文密码首次登录自动升级 |
 | 全局编码 | `EncodingFilter` 统一 UTF-8，告别乱码 |
-| XSS 防护 | `SecurityUtil.escapeHtml()` 对所有输出到页面的数据进行 HTML 转义 |
-| CSRF 防护 | 表单提交需携带一次性 CSRF Token |
+| HTML 转义 | JSP 可调用 `SecurityUtil.escapeHtml()` 转义文本 |
+| 表单令牌 | `SecurityUtil` 提供基于 Session 的一次性 CSRF Token |
 
 ### 管理员端
 
@@ -215,7 +216,7 @@ StudentManager/
 | 功能 | 说明 |
 |------|------|
 | 成绩查询 | 查看四科成绩 |
-| PDF 导出 | 生成格式化成单 PDF（微软雅黑字体） |
+| PDF 导出 | 生成可下载的中文 PDF 成绩单（微软雅黑字体） |
 | 公告查看 | 查看教师发布的所有公告 |
 | 个人中心 | 头像上传 / 修改邮箱 / 修改密码 |
 
@@ -294,18 +295,20 @@ StudentManager/
 
 | 层面 | 措施 |
 |------|------|
-| SQL 注入 | 全部使用 `PreparedStatement` 参数化查询，杜绝字符串拼接 |
+| 数据库查询 | 成绩查询使用 `PreparedStatement` 绑定学号和分页参数 |
 | 密码存储 | PBKDF2WithHmacSHA256，10 万次迭代，每用户独立 16 字节随机盐值 |
 | 密码升级 | 旧版明文密码首次登录自动升级为哈希，无需用户干预 |
 | 时序攻击 | `slowEquals()` 恒定时间比较，防止密码比对被侧信道利用 |
-| XSS | `SecurityUtil.escapeHtml()` 对所有输出到页面的用户数据做 HTML 转义 |
-| CSRF | 所有状态变更操作需携带一次性 CSRF Token，用后即销毁 |
+| 页面输出 | 成绩页使用 `SecurityUtil.escapeHtml()` 转义文本 |
+| 表单校验 | `SecurityUtil.validateCsrfToken()` 比较提交值与 Session 中的令牌，校验时移除已读取的令牌 |
 | Session 固定 | 登录成功后 `changeSessionId()` 防止 Session Fixation |
 | 越权防护 | 头像上传校验 session 用户 ID 与请求参数一致性（IDOR 防护） |
 | 文件上传 | Magic bytes 校验，防止伪装 Content-Type 上传恶意文件 |
 | 连接泄露 | 全部使用 `try-with-resources` 自动释放数据库连接 |
 | 密码不入库 | `db.properties` 已加入 `.gitignore` |
 | 敏感数据 | 批量查询列表不返回密码字段 |
+
+当前版本面向本机课程演示。“记住我”的身份凭据缺少完整性校验，面向真实用户部署前需改进持久登录。
 
 ---
 
