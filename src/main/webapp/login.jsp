@@ -1,6 +1,8 @@
-<%@ page import="util.SecurityUtil" %>
+<%@ page import="util.SecurityUtil,util.RememberedAccount" %>
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%
+    RememberedAccount.clearLegacyCookie(request, response);
+    String rememberedAccount = RememberedAccount.read(request);
     String error = request.getParameter("error");
     String message = "";
     if (error != null) {
@@ -40,7 +42,8 @@
             <input type="hidden" name="csrf_token" value="<%= SecurityUtil.refreshCsrfToken(session) %>">
             <div class="field">
                 <label for="user">账号</label>
-                <input id="user" type="text" name="user" placeholder="学号、教师号或管理员账号" autocomplete="username" required>
+                <input id="user" type="text" name="user" placeholder="学号、教师号或管理员账号" autocomplete="username"
+                       value="<%= SecurityUtil.escapeHtml(rememberedAccount) %>" required>
             </div>
             <div class="field">
                 <label for="password">密码</label>
@@ -58,7 +61,7 @@
                 </div>
             </div>
             <div class="extra">
-                <label><input type="checkbox" name="remember" value="true">记住我</label>
+                <label><input type="checkbox" name="remember" value="true"<%= rememberedAccount.isEmpty() ? "" : " checked" %>>记住账号</label>
                 <a href="forget.jsp">忘记密码</a>
             </div>
             <button type="submit" class="login-btn">登录</button>

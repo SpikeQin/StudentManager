@@ -2,7 +2,9 @@ package servlet;
 
 import dao.StudentD;
 import dao.TeacherD;
+import util.AccountHome;
 import util.LogUtil;
+import util.RememberedAccount;
 import vo.Student;
 import vo.Teacher;
 import jakarta.servlet.ServletException;
@@ -20,7 +22,7 @@ import java.util.logging.Logger;
  *   <li>验证验证码（一次性）</li>
  *   <li>先匹配教师表 → 再匹配学生表</li>
  *   <li>管理员（role=admin）跳转后台，普通教师跳转学生管理</li>
- *   <li>支持「记住我」Cookie（7 天，HttpOnly）</li>
+ *   <li>可在本机保存账号名称 7 天以预填登录表单</li>
  *   <li>登录成功执行 changeSessionId（防 Session Fixation）</li>
  * </ol>
  */
@@ -42,8 +44,9 @@ public class check_login extends HttpServlet {
 
         String user = request.getParameter("user");
         String password = request.getParameter("password");
-        String remember = request.getParameter("remember");
+        boolean remember = "true".equals(request.getParameter("remember"));
         String code = request.getParameter("code");
+        if (!remember) RememberedAccount.forget(request, response);
 
         // 1. 参数校验
         if (user == null || user.trim().isEmpty() || password == null || password.trim().isEmpty()) {
@@ -73,13 +76,9 @@ public class check_login extends HttpServlet {
                 request.changeSessionId(); // 防 Session Fixation
                 session = request.getSession();
                 session.setAttribute("info", teacher);
-                if (remember != null) setRememberCookie(response, user);
+                if (remember) RememberedAccount.save(request, response, teacher.getId());
                 LogUtil.log(user, "teacher", "登录系统", "教师登录");
-                if ("admin".equals(teacher.getRole())) {
-                    response.sendRedirect(request.getContextPath() + "/admin_dashboard?tab=logs");
-                } else {
-                    response.sendRedirect(request.getContextPath() + "/one_page_student");
-                }
+                response.sendRedirect(request.getContextPath() + AccountHome.pathFor(teacher));
                 return;
             }
 
@@ -89,9 +88,9 @@ public class check_login extends HttpServlet {
                 request.changeSessionId();
                 session = request.getSession();
                 session.setAttribute("info", student);
-                if (remember != null) setRememberCookie(response, user);
+                if (remember) RememberedAccount.save(request, response, student.getId());
                 LogUtil.log(user, "student", "登录系统", "学生登录");
-                response.sendRedirect(request.getContextPath() + "/student/main.jsp");
+                response.sendRedirect(request.getContextPath() + AccountHome.pathFor(student));
                 return;
             }
 
@@ -103,14 +102,4 @@ public class check_login extends HttpServlet {
         }
     }
 
-    /**
-     * 设置「记住我」Cookie（7 天有效，HttpOnly）
-     */
-    private void setRememberCookie(HttpServletResponse response, String user) {
-        Cookie c = new Cookie("name", user);
-        c.setMaxAge(60 * 60 * 24 * 7);
-        c.setPath("/");
-        c.setHttpOnly(true);
-        response.addCookie(c);
-    }
 }

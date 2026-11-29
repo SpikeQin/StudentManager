@@ -8,7 +8,7 @@ import java.io.IOException;
 /**
  * 退出登录 Servlet
  *
- * <p>清除「记住我」Cookie → 销毁 Session → 跳转首页。
+ * <p>销毁当前会话并返回登录页。保留用户选择的账号预填偏好。
  */
 @WebServlet("/exit")
 public class exit extends HttpServlet {
@@ -22,18 +22,6 @@ public class exit extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        // 清除「记住我」Cookie
-        Cookie[] cookies = request.getCookies();
-        if (cookies != null) {
-            for (Cookie c : cookies) {
-                if ("name".equals(c.getName())) {
-                    c.setMaxAge(0);
-                    c.setPath("/");
-                    response.addCookie(c);
-                }
-            }
-        }
-
         // 销毁 Session
         HttpSession session = request.getSession(false);
         if (session != null) {
