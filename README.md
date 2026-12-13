@@ -12,6 +12,8 @@ StudentManager 用于管理学生档案和成绩。教师录入分数后，可�
 2. 学生选课或退课。同一学期同一门课只能选择一个教学班，已有成绩后无法退课。
 3. 教师在本人的教学班名单录分，学生查看自己的分数。课程操作与审计日志在同一事务中提交。
 
+任课教师也可[从 SSOJ 导入个人 OI 赛成绩](docs/选课与课程成绩.md#从-ssoj-导入成绩)。上传 JSON 后先核对学号、原始得分和换算后的百分制成绩，确认时只填写空白成绩，已录的 0 分也会保留。可用[演示文件](docs/examples/oi-grades.json)试跑。
+
 在独立的 MySQL 8.0.43 实例中，用 20 名模拟学生同时申请 3 个名额，最终 3 人选中、17 人收到冲突提示。测试还验证了教师归属、0 分、退课以及旧成绩保留。[操作步骤与并发控制](docs/选课与课程成绩.md) · [MySQL 测试](src/test/mysql/CourseMySqlSmoke.java)
 
 ## 体验原有四科成绩与报表
@@ -57,7 +59,7 @@ StudentManager 用于管理学生档案和成绩。教师录入分数后，可�
 
 [GitHub Actions 验收记录](https://github.com/SpikeQin/StudentManager/actions/runs/49068060679) 覆盖 35 项自动化测试、WAR 打包、15 个 JSP 的 Jasper 编译和 MySQL 8 选课测试。测试使用临时数据库和合成学生，执行结束后不保留学生数据。
 
-在仓库根目录执行 `mvn test`。测试使用 H2 内存数据库和合成数据，无需配置 MySQL 或启动 Tomcat。覆盖建档回滚、分页筛选、10,001 条成绩的统计与导出，以及个人成绩单的权限和内容。[回归测试](src/test/java/servlet)
+在仓库根目录执行 `mvn test`。当前测试集有 40 项，使用 H2 内存数据库和合成数据，无需配置 MySQL 或启动 Tomcat。覆盖建档回滚、分页筛选、10,001 条成绩的统计与导出、个人成绩单权限，以及 OI 成绩匹配、批量写入和冲突回滚。[回归测试](src/test/java/servlet)
 
 课程模块独立保存各学期的成绩，旧四科统计、PDF 和 Excel 仍读取原成绩表。系统使用 HikariCP 管理连接，MySQL 流式结果集配合 Apache POI SXSSF 逐行生成 `.xlsx`，保留学号前导零，分数可用于公式计算。[持续集成](.github/workflows/ci.yml) 另行编译 JSP 并在独立 MySQL 8 容器中验证选课。
 

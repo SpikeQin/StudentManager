@@ -16,6 +16,11 @@ public class CourseD {
     public record Section(int id, String term, String course, String teacher, int capacity,
                           int enrolled, boolean open, boolean selected, boolean inOtherClass, Integer grade) {}
     public record Member(String id, String name, Integer grade) {}
+    public record Preview(String teacher, int section, OiGrades grades, List<OiGrades.Row> rows) {
+        public long pending() { return rows.stream().filter(OiGrades.Row::writable).count(); }
+        public long unknown() { return rows.stream().filter(row -> row.student() == null).count(); }
+        public boolean ready() { return unknown() == 0 && pending() > 0; }
+    }
     public record Page(Role role, List<Choice> courses, List<Choice> teachers, List<Section> sections,
                        Section current, List<Member> roster) {}
 
@@ -78,7 +83,7 @@ public class CourseD {
                 } else if (!sections.isEmpty()) {
                     current = sections.getFirst();
                 }
-                if (current != null) roster = roster(db, current.id, user.id);
+                if (current != null) roster = roster(db, current.id, user.id, false);
             }
             return new Page(user.role, courses, teachers, sections, current, roster);
         }
@@ -123,13 +128,13 @@ public class CourseD {
         return rows;
     }
 
-    private List<Member> roster(Connection db, int section, String teacher) throws SQLException {
+    private List<Member> roster(Connection db, int section, String teacher, boolean lock) throws SQLException {
         String sql = """
                 SELECT e.student_id, st.name, e.grade FROM course_enrollment e
                 JOIN student st ON st.id = e.student_id
                 JOIN course_section s ON e.section_id = s.id
                 WHERE e.section_id = ? AND s.teacher_id = ? ORDER BY e.student_id
-                """;
+                """ + (lock ? " FOR UPDATE" : "");
         List<Member> rows = new ArrayList<>();
         try (PreparedStatement ps = db.prepareStatement(sql)) {
             ps.setInt(1, section);
@@ -226,6 +231,44 @@ public class CourseD {
                     grade, section, student);
             if (changed != 1) throw new Problem(409, "该生未选此班或成绩未变化，请核对名单");
             return "教学班 #" + section + " 学号 " + student;
+        });
+    }
+
+    public Preview preview(Object account, int section, OiGrades grades) throws SQLException {
+        Page page = page(account, section);
+        return new Preview(actor(account).id, section, grades, grades.match(page.roster()));
+    }
+
+    public void importGrades(Object account, Preview preview) throws SQLException {
+        write(account, Role.TEACHER, "导入 SSOJ 成绩", (db, actor) -> {
+            int section = preview.section();
+            if (!actor.id.equals(preview.teacher()) || !lockSection(db, section).teacher.equals(actor.id)) {
+                throw new Problem(403, "该教学班不属于你");
+            }
+            if (!preview.ready()) throw new Problem(409, "请核对名单和已有成绩后重新预览");
+            // 预览与确认间不持有连接。确认时从锁定的名单重新匹配，避免覆盖并发录分。
+            var rows = preview.grades().match(roster(db, section, actor.id, true));
+            if (!rows.equals(preview.rows())) throw new Problem(409, "学生信息或成绩已变化，请重新预览");
+            try (var update = db.prepareStatement("""
+                    UPDATE course_enrollment SET grade = ?
+                    WHERE section_id = ? AND student_id = ? AND grade IS NULL
+                    """)) {
+                for (var row : rows) {
+                    if (!row.writable()) continue;
+                    update.setInt(1, row.grade());
+                    update.setInt(2, section);
+                    update.setString(3, row.id());
+                    update.addBatch();
+                }
+                for (int changed : update.executeBatch()) {
+                    if (changed != 1 && changed != Statement.SUCCESS_NO_INFO) {
+                        throw new Problem(409, "成绩写入冲突，请重新预览");
+                    }
+                }
+            }
+            return "教学班 #" + section + " 竞赛 #" + preview.grades().contestId()
+                    + " 满分 " + preview.grades().maxScore() + " 录入 " + preview.pending()
+                    + " 人，保留原成绩 " + (rows.size() - preview.pending()) + " 人";
         });
     }
 

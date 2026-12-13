@@ -1,9 +1,12 @@
 import dao.CourseD;
+import dao.OiGrades;
 import dao.ScoreD;
 import util.DBUtil;
 import vo.Student;
 import vo.Teacher;
 
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.*;
@@ -96,6 +99,19 @@ public class CourseMySqlSmoke {
         check(courses.page(student(id), null).sections().getFirst().grade() == 0, "Missing zero grade");
         courses.drop(student(roster.get(1).id()), section);
         check(courses.page(instructor, section).roster().size() == 2, "Withdrawal failed");
+        String other = roster.getLast().id();
+        String json = """
+                {"contestId":1,"title":"OI CI","maxScore":200,
+                 "rows":[{"username":"%s","score":200},{"username":"%s","score":151}]}
+                """.formatted(id, other);
+        OiGrades sheet = OiGrades.read(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
+        CourseD.Preview preview = courses.preview(instructor, section, sheet);
+        check(preview.ready() && preview.pending() == 1, "Unexpected OI grade preview");
+        courses.importGrades(instructor, preview);
+        check(courses.page(student(id), null).sections().getFirst().grade() == 0, "OI overwrote a recorded grade");
+        check(courses.page(student(other), null).sections().getFirst().grade() == 76, "OI scaling failed");
+        check(!courses.preview(instructor, section, sheet).ready(), "Repeated OI import was allowed");
+        System.out.println("OI preview, percentage rounding, duplicate prevention and grade preservation passed.");
         AtomicInteger legacy = new AtomicInteger();
         new ScoreD().forEachWithStudent(row -> legacy.incrementAndGet());
         check(legacy.get() == 7, "Legacy score records changed");

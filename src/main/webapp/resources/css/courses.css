@@ -29,6 +29,13 @@
 .course-workspace .state.available { color:#146643; background:#e8f6ef; }
 .course-workspace .empty { text-align:center; padding:20px 0; }
 #roster input { width:92px; margin-right:6px; }
+#roster .oi-grades { background:#f5f8fb; border-radius:5px; margin:16px 0; padding:16px; }
+#roster .oi-grades summary { cursor:pointer; color:#1e3a5f; font-weight:600; }
+#roster .oi-grades form { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:12px; }
+#roster .oi-grades input[type=file] { width:auto; max-width:100%; }
+#roster .oi-grades h3 { margin:20px 0 0; font-size:15px; overflow-wrap:anywhere; }
+#roster .oi-grades .table { margin:12px 0; background:white; max-height:330px; }
+#roster .oi-grades .unknown { color:#993d21; }
 @media (max-width:940px) {
     .course-admin { grid-template-columns:1fr; }
     .course-choices { grid-template-columns:repeat(2,minmax(0,1fr)); }

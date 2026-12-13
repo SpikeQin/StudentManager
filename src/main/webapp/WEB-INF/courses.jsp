@@ -152,6 +152,7 @@
             <% if (data.roster().isEmpty()) { %>
                 <p class="empty">暂时没有学生选课。</p>
             <% } else { %>
+            <%@ include file="oi-grades.jspf" %>
             <div class="table">
             <table>
                 <thead><tr><th>学号</th><th>姓名</th><th>当前成绩</th><th>录分</th></tr></thead>

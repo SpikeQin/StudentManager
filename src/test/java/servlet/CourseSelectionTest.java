@@ -2,10 +2,12 @@ package servlet;
 
 import dao.CourseD;
 import dao.CourseD.Problem;
+import dao.OiGrades;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.Part;
 import org.h2.tools.RunScript;
 import org.junit.After;
 import org.junit.Before;
@@ -15,10 +17,14 @@ import util.DBUtil;
 import vo.Student;
 import vo.Teacher;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.*;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.*;
@@ -205,6 +211,120 @@ public class CourseSelectionTest {
         assertStatus(409, () -> courses.drop(student(0), id));
         courses.grade(instructor, id, "S0", 100);
         assertEquals(Integer.valueOf(100), courses.page(instructor, id).roster().getFirst().grade());
+    }
+
+    private static final String OI_EXPORT = """
+            {"contestId":19,"title":"算法作业","maxScore":200,"rows":[
+              {"username":"S0","score":151},{"username":"S1","score":0},{"username":"S2","score":200}
+            ]}""";
+
+    private static OiGrades read(String source) throws IOException {
+        return OiGrades.read(new ByteArrayInputStream(source.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private int populated() throws SQLException {
+        int id = section(instructor, "2026-秋", 3);
+        for (int i = 0; i < 3; i++) courses.enroll(student(i), id);
+        return id;
+    }
+
+    @Test
+    public void oiGradesPreserveExistingScoresAndLeadToOneAuditRecord() throws Exception {
+        int id = populated();
+        courses.grade(instructor, id, "S2", 60);
+        var preview = courses.preview(instructor, id, read(OI_EXPORT));
+        assertTrue(preview.ready());
+        assertEquals(2, preview.pending());
+        assertEquals(1, value("SELECT COUNT(*) FROM course_enrollment WHERE grade IS NOT NULL"));
+        courses.importGrades(instructor, preview);
+        assertEquals(List.of(76, 0, 60), courses.page(instructor, id).roster().stream().map(CourseD.Member::grade).toList());
+        assertStatus(409, () -> courses.importGrades(instructor, preview));
+        assertFalse(courses.preview(instructor, id, read(OI_EXPORT)).ready());
+        assertEquals(1, value("SELECT COUNT(*) FROM operation_log WHERE action='导入 SSOJ 成绩' AND user_id='T1'"));
+    }
+
+    @Test
+    public void mismatchedAccountsUnknownStudentsAndWrongTeachersCannotImport() throws Exception {
+        int id = populated();
+        var grades = read(OI_EXPORT);
+        assertStatus(403, () -> courses.preview(other, id, grades));
+        assertStatus(403, () -> courses.preview(student(0), id, grades));
+        assertStatus(403, () -> courses.preview(admin, id, grades));
+        var preview = courses.preview(instructor, id, grades);
+        assertStatus(403, () -> courses.importGrades(other, preview));
+        var unknown = courses.preview(instructor, id, read(OI_EXPORT.replace("S2", "000023")));
+        assertEquals("000023", unknown.rows().getLast().id());
+        assertEquals(1, unknown.unknown());
+        assertStatus(409, () -> courses.importGrades(instructor, unknown));
+        courses.drop(student(2), id);
+        assertStatus(409, () -> courses.importGrades(instructor, preview));
+        assertEquals(0, value("SELECT COUNT(*) FROM course_enrollment WHERE grade IS NOT NULL"));
+    }
+
+    @Test
+    public void concurrentOiImportAndAuditFailureAreAtomic() throws Exception {
+        int id = populated();
+        var preview = courses.preview(instructor, id, read(OI_EXPORT));
+        try (var sql = db.createStatement()) {
+            sql.execute("ALTER TABLE operation_log ADD CONSTRAINT reject_oi CHECK (action <> '导入 SSOJ 成绩')");
+            assertThrows(SQLException.class, () -> courses.importGrades(instructor, preview));
+            assertEquals(0, value("SELECT COUNT(*) FROM course_enrollment WHERE grade IS NOT NULL"));
+            sql.execute("ALTER TABLE operation_log DROP CONSTRAINT reject_oi");
+        }
+        assertTrue(race(2, i -> courses.importGrades(instructor, preview)).containsAll(List.of(200, 409)));
+        assertEquals(3, value("SELECT COUNT(*) FROM course_enrollment WHERE grade IS NOT NULL"));
+        assertEquals(1, value("SELECT COUNT(*) FROM operation_log WHERE action='导入 SSOJ 成绩'"));
+    }
+
+    @Test
+    public void rejectAmbiguousOrOutOfRangeOiData() {
+        for (String malformed : List.of(OI_EXPORT.replace("S0", "S1"), OI_EXPORT.replace("\"S2\"", "123"),
+                OI_EXPORT.replace("151", "-1"), OI_EXPORT.replace("151", "201"), OI_EXPORT.replace("151", "1.5"),
+                OI_EXPORT.replace("151", "\"151\""), OI_EXPORT.replace("151", "151,\"score\":1"),
+                OI_EXPORT.replace("\"maxScore\":200", "\"maxScore\":0"), OI_EXPORT + "{}", "{}")) {
+            assertStatus(400, () -> read(malformed));
+        }
+        assertStatus(413, () -> read(" ".repeat(OiGrades.MAX_BYTES + 1)));
+    }
+
+    @Test
+    public void servletUsesJustOneServerSidePreviewAndIgnoresPostedGrades() throws Exception {
+        int id = populated();
+        var servlet = new CourseServlet();
+        var request = mock(HttpServletRequest.class);
+        var response = mock(HttpServletResponse.class);
+        var session = mock(HttpSession.class);
+        var file = mock(Part.class);
+        var attributes = new HashMap<String, Object>();
+        attributes.put("info", instructor);
+        attributes.put("csrf_token", "valid");
+        when(session.getAttribute(anyString())).thenAnswer(call -> attributes.get(call.getArgument(0)));
+        doAnswer(call -> attributes.put(call.getArgument(0), call.getArgument(1))).when(session).setAttribute(anyString(), any());
+        doAnswer(call -> attributes.remove(call.getArgument(0))).when(session).removeAttribute(anyString());
+        when(request.getSession(false)).thenReturn(session);
+        when(request.getParameter("csrf_token")).thenAnswer(call -> attributes.get("csrf_token"));
+        when(request.getParameter("sectionId")).thenReturn(Integer.toString(id));
+        when(request.getParameter("action")).thenReturn("oiPreview", "oiImport");
+        when(request.getPart("grades")).thenReturn(file);
+        byte[] bytes = OI_EXPORT.getBytes(StandardCharsets.UTF_8);
+        when(file.getSize()).thenReturn((long) bytes.length);
+        when(file.getInputStream()).thenReturn(new ByteArrayInputStream(bytes));
+        when(request.getRequestDispatcher("/WEB-INF/courses.jsp")).thenReturn(mock(RequestDispatcher.class));
+        when(request.getContextPath()).thenReturn("/app");
+        servlet.doPost(request, response);
+        assertEquals(0, value("SELECT COUNT(*) FROM course_enrollment WHERE grade IS NOT NULL"));
+        var token = ArgumentCaptor.forClass(String.class);
+        verify(request).setAttribute(eq("previewId"), token.capture());
+        when(request.getParameter("previewId")).thenReturn("wrong", token.getValue());
+        when(request.getParameter("grade")).thenReturn("99");
+        servlet.doPost(request, response);
+        verify(response).setStatus(409);
+        servlet.doPost(request, response);
+        verify(response).sendRedirect("/app/courses?ok=oiImport&sectionId=" + id + "#roster");
+        attributes.put("csrf_token", "again");
+        servlet.doPost(request, response);
+        verify(response, times(2)).setStatus(409);
+        assertEquals(76, value("SELECT grade FROM course_enrollment WHERE student_id='S0'"));
     }
 
     @Test
