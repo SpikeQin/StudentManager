@@ -117,6 +117,7 @@ public class StudentLifecycleTest {
         new one_page_student().doGet(request, response);
         verify(view).forward(request, response);
         verify(request).setAttribute("listPage", new ListPage(3, 3));
+        verify(request).setAttribute("totalCount", 25);
         verify(request).setAttribute(eq("onePageStudent"), assertArg(value -> {
             List<?> students = (List<?>) value;
             assertEquals(5, students.size());

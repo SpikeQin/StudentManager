@@ -1,0 +1,6 @@
+<%@ page pageEncoding="UTF-8" %>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="${pageContext.request.contextPath}/resources/img/brand.svg" type="image/svg+xml">
+<link rel="stylesheet" href="${pageContext.request.contextPath}/resources/css/default.css">
+<script defer src="${pageContext.request.contextPath}/resources/js/app.js"></script>

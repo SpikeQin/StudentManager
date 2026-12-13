@@ -1,10 +1,20 @@
-# StudentManager · 教务成绩管理系统
+# 蚀山教务管理系统 · StudentManager
 
-StudentManager 用于管理学生档案和成绩。教师录入分数后，可以立即查看各科的成绩分布；学生登录自己的账号即可查询成绩并下载中文 PDF 成绩单。管理员可以按学期开班，学生在线选退课，任课教师给自己负责的教学班录分。
+蚀山教务管理系统用于管理学生档案、选课和成绩。管理员按学期开班，学生在线选退课，任课教师给自己负责的教学班录分。教师还可以从蚀山在线判题系统（SSOJ）导入竞赛成绩。学生登录后可以查看各科成绩并下载中文 PDF 成绩单。
 
 **技术栈**　Java 21 · Jakarta Servlet · JSP · JDBC · MySQL 8 · HikariCP · Apache POI
 
-![StudentManager 的统一登录入口](docs/screenshots/login.png)
+## 界面与角色
+
+教务系统与 SSOJ 使用相同的品牌标识、顶部导航和状态颜色。登录后点击左上角的「蚀」字标识即可返回当前角色的首页。手机上，宽表按记录分组显示，字段名和编辑操作始终可见。
+
+| 角色 | 进入系统后 |
+| --- | --- |
+| 学生 | 查看各科成绩、平均分和学籍信息，在「选课与成绩」中筛选已选教学班。 |
+| 教师 | 通过学号或姓名检索学生，在表格中编辑资料和成绩，打开「统计看板」比较各科分数段。 |
+| 管理员 | 查看操作日志，管理教师账号，在「课程与教学班」中新增课程、分配教师和名额。 |
+
+各页面复用[角色导航](src/main/webapp/WEB-INF/header.jspf)和[基础样式](src/main/webapp/resources/css/default.css)。交互使用原生 JavaScript 和 HTML 对话框，无需单独构建前端。
 
 ## 体验并发选课与教师授权
 
@@ -59,7 +69,7 @@ StudentManager 用于管理学生档案和成绩。教师录入分数后，可�
 
 [GitHub Actions 验收记录](https://github.com/SpikeQin/StudentManager/actions/runs/49068060679) 覆盖 35 项自动化测试、WAR 打包、15 个 JSP 的 Jasper 编译和 MySQL 8 选课测试。测试使用临时数据库和合成学生，执行结束后不保留学生数据。
 
-在仓库根目录执行 `mvn test`。当前测试集有 40 项，使用 H2 内存数据库和合成数据，无需配置 MySQL 或启动 Tomcat。覆盖建档回滚、分页筛选、10,001 条成绩的统计与导出、个人成绩单权限，以及 OI 成绩匹配、批量写入和冲突回滚。[回归测试](src/test/java/servlet)
+在仓库根目录执行 `mvn test`。当前测试集有 41 项，使用 H2 内存数据库和合成数据，无需配置 MySQL 或启动 Tomcat。覆盖建档回滚、分页筛选、操作日志页码边界、10,001 条成绩的统计与导出、个人成绩单权限，以及 OI 成绩匹配、批量写入和冲突回滚。[回归测试](src/test/java/servlet)
 
 课程模块独立保存各学期的成绩，旧四科统计、PDF 和 Excel 仍读取原成绩表。系统使用 HikariCP 管理连接，MySQL 流式结果集配合 Apache POI SXSSF 逐行生成 `.xlsx`，保留学号前导零，分数可用于公式计算。[持续集成](.github/workflows/ci.yml) 另行编译 JSP 并在独立 MySQL 8 容器中验证选课。
 

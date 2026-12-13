@@ -1,0 +1,118 @@
+<%@ page pageEncoding="UTF-8" import="util.SecurityUtil, java.net.URLEncoder, java.nio.charset.StandardCharsets" %>
+<%
+    response.setHeader("Cache-Control", "no-store");
+    String profileToken = (String) session.getAttribute("csrf_token");
+    if (profileToken == null) profileToken = SecurityUtil.refreshCsrfToken(session);
+    String profileId = SecurityUtil.escapeHtml(account.getId());
+    String profileName = account.getName();
+    String initial = profileName == null || profileName.isBlank() ? profileRole.substring(0, 1)
+            : profileName.substring(0, profileName.offsetByCodePoints(0, 1));
+    boolean studentProfile = "student".equals(profileType);
+    String profileUpdate = (String) session.getAttribute("profileUpdate");
+    session.removeAttribute("profileUpdate");
+    String feedback = null;
+    boolean saveFailed = false;
+    if (profileUpdate != null) {
+        switch (profileUpdate) {
+            case "email": feedback = "邮箱已保存。"; break;
+            case "password": feedback = "密码已修改。"; break;
+            case "both": feedback = "邮箱和密码已更新。"; break;
+            case "empty": feedback = "没有填写邮箱或新密码，资料未变更。"; saveFailed = true; break;
+            case "partial": feedback = "邮箱已保存，密码修改失败，请重试。"; saveFailed = true; break;
+            case "failed": feedback = "更新失败，请稍后重试。"; saveFailed = true; break;
+        }
+    }
+%>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <%@ include file="/WEB-INF/head.jspf" %>
+    <title>个人中心 · 蚀山教务管理系统</title>
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/resources/css/personal.css">
+    <script src="${pageContext.request.contextPath}/resources/js/personal.js" defer></script>
+</head>
+<body>
+<% request.setAttribute("activeNav", "profile"); %>
+<%@ include file="/WEB-INF/header.jspf" %>
+<main class="container" id="main">
+    <div class="page-head">
+        <h1 class="page-title">个人中心</h1>
+        <span class="muted profile-owner"><%=SecurityUtil.escapeHtml(profileName)%>（<%=profileRole%>）</span>
+    </div>
+    <% if (feedback != null) { %>
+        <div class="notice <%=saveFailed ? "error" : "success"%>" role="<%=saveFailed ? "alert" : "status"%>"><%=feedback%></div>
+    <% } %>
+    <div class="personal-grid">
+        <div class="personal-stack">
+            <section class="panel personal-block">
+                <h2>资料维护</h2>
+                <form class="profile-form" method="post" action="${pageContext.request.contextPath}/<%=profileType%>_update">
+                    <input type="hidden" name="csrf_token" value="<%=SecurityUtil.escapeHtml(profileToken)%>">
+                    <label for="profile-id"><%=studentProfile ? "学号" : "教师号"%></label>
+                    <input id="profile-id" class="mono" name="id" value="<%=profileId%>" readonly>
+                    <label for="profile-name">姓名</label>
+                    <input id="profile-name" value="<%=SecurityUtil.escapeHtml(profileName)%>" readonly>
+                    <label for="email">邮箱</label>
+                    <input id="email" type="email" name="email" autocomplete="email" required maxlength="50"
+                           value="<%=SecurityUtil.escapeHtml(account.getEmail())%>" placeholder="请输入常用邮箱">
+                    <button type="submit" class="btn primary">保存资料</button>
+                </form>
+            </section>
+            <section class="panel personal-block">
+                <h2>修改密码</h2>
+                <form class="profile-form" method="post" action="${pageContext.request.contextPath}/<%=profileType%>_update">
+                    <input type="hidden" name="csrf_token" value="<%=SecurityUtil.escapeHtml(profileToken)%>">
+                    <input type="hidden" name="id" value="<%=profileId%>" autocomplete="username">
+                    <label for="password">新密码</label>
+                    <input id="password" type="password" name="password" required autocomplete="new-password">
+                    <label for="confirmation">确认密码</label>
+                    <input id="confirmation" type="password" required autocomplete="new-password">
+                    <button type="submit" class="btn primary">修改密码</button>
+                </form>
+            </section>
+        </div>
+        <section class="panel personal-block">
+            <h2>个人信息</h2>
+            <div class="profile-picture">
+                <img data-avatar class="portrait" alt="当前头像" width="72" height="72"
+                     src="${pageContext.request.contextPath}/image?id=<%=URLEncoder.encode(account.getId(), StandardCharsets.UTF_8)%>">
+                <span class="avatar-fallback portrait" hidden><%=SecurityUtil.escapeHtml(initial)%></span>
+                <button class="btn" type="button" data-open-dialog="avatar-dialog" aria-haspopup="dialog">更换头像</button>
+            </div>
+            <dl class="personal-details">
+                <dt>身份</dt><dd><%=profileRole%></dd>
+                <dt>性别</dt><dd><%=SecurityUtil.escapeHtml(account.getSex())%></dd>
+                <% if (studentProfile) { %>
+                    <dt>专业</dt><dd><%=SecurityUtil.escapeHtml(profileMajor)%></dd>
+                    <dt>入学时间</dt><dd><%=SecurityUtil.escapeHtml(enrollment)%></dd>
+                <% } %>
+            </dl>
+        </section>
+    </div>
+</main>
+<dialog id="avatar-dialog" aria-labelledby="avatar-title">
+    <form id="uploadForm" action="${pageContext.request.contextPath}/upload_image" method="post" enctype="multipart/form-data">
+        <div class="dialog-head">
+            <h2 id="avatar-title">更换头像</h2>
+            <button type="button" class="link" data-close-dialog aria-label="关闭">×</button>
+        </div>
+        <div class="dialog-body">
+            <input type="hidden" name="csrf_token" value="<%=SecurityUtil.escapeHtml(profileToken)%>">
+            <input type="hidden" name="type" value="<%=profileType%>">
+            <input type="hidden" name="id" value="<%=profileId%>">
+            <img id="avatar-preview" class="portrait" alt="新头像预览" width="72" height="72" hidden>
+            <div class="field">
+                <label for="fileInput">选择图片</label>
+                <input type="file" id="fileInput" name="img" accept="image/jpeg,image/png,image/gif" required
+                       aria-describedby="avatar-help">
+                <span class="muted" id="avatar-help">支持 JPG、PNG、GIF，大小不超过 10 MB。</span>
+            </div>
+        </div>
+        <div class="dialog-foot">
+            <button type="button" class="btn" data-close-dialog>取消</button>
+            <button type="submit" class="btn primary">上传头像</button>
+        </div>
+    </form>
+</dialog>
+</body>
+</html>

@@ -1,20 +1,20 @@
 <%@ page pageEncoding="UTF-8" %>
 <% CourseD.Preview preview = (CourseD.Preview) request.getAttribute("oiPreview"); %>
 <details id="oi-grades" class="oi-grades" <%=preview == null ? "" : "open"%>>
-    <summary>从 SSOJ 导入课程成绩</summary>
+    <summary>从蚀山在线判题系统（SSOJ）导入课程成绩</summary>
     <p>请上传个人 OI 赛的 JSON 文件，最大 256 KiB。账号须与本班学号完全一致。原始得分换算为百分制并四舍五入，已有成绩保持不变。</p>
-    <form action="<%=url%>#oi-grades" method="post" enctype="multipart/form-data">
+    <form class="actions" action="<%=url%>#oi-grades" method="post" enctype="multipart/form-data">
         <input type="hidden" name="csrf_token" value="<%=token%>">
         <input type="hidden" name="sectionId" value="<%=active.id()%>">
         <input type="hidden" name="action" value="oiPreview">
         <input type="file" name="grades" accept=".json,application/json" required aria-label="SSOJ 成绩文件">
-        <button class="secondary">上传并预览</button>
+        <button class="btn">上传并预览</button>
     </form>
     <% if (preview != null) { %>
         <h3>竞赛 #<%=preview.grades().contestId()%> · <%=h(preview.grades().title())%> · 满分 <%=preview.grades().maxScore()%></h3>
         <p>共 <%=preview.rows().size()%> 人，匹配待录 <%=preview.pending()%> 人，已有成绩
             <%=preview.rows().size() - preview.pending() - preview.unknown()%> 人，未匹配 <%=preview.unknown()%> 人。</p>
-        <div class="table">
+        <div class="table-wrap">
         <table>
             <thead><tr><th>账号 / 学号</th><th>姓名</th><th>原始得分</th><th>折算成绩</th><th>处理方式</th></tr></thead>
             <tbody>
@@ -26,11 +26,11 @@
                     <td><%=row.grade()%></td>
                     <td>
                         <% if (row.student() == null) { %>
-                            <span class="unknown">不在本班名单</span>
+                            <span class="status error">不在本班名单</span>
                         <% } else if (row.writable()) { %>
-                            <span class="state available">待录入</span>
+                            <span class="status success">待录入</span>
                         <% } else { %>
-                            <span class="state">保留原成绩 <%=row.student().grade()%></span>
+                            <span class="status idle">保留原成绩 <%=row.student().grade()%></span>
                         <% } %>
                     </td>
                 </tr>
@@ -40,15 +40,15 @@
         </div>
         <% if (preview.ready()) { %>
             <p>请核对文件来源和学号，确认后分数将作为该班的课程成绩向学生显示。预览 10 分钟内有效。</p>
-            <form method="post" action="<%=url%>">
+            <form class="actions" method="post" action="<%=url%>">
                 <input type="hidden" name="csrf_token" value="<%=token%>">
                 <input type="hidden" name="sectionId" value="<%=active.id()%>">
                 <input type="hidden" name="previewId" value="<%=h((String)request.getAttribute("previewId"))%>">
-                <button name="action" value="oiImport">确认录入 <%=preview.pending()%> 人的成绩</button>
-                <a href="<%=url%>?sectionId=<%=active.id()%>#roster">返回名单</a>
+                <button class="btn primary" name="action" value="oiImport">确认录入 <%=preview.pending()%> 人的成绩</button>
+                <a class="link" href="<%=url%>?sectionId=<%=active.id()%>#roster">返回名单</a>
             </form>
         <% } else if (preview.unknown() > 0) { %>
-            <p class="unknown" role="alert">存在未匹配的账号，本次无法导入。请核对教学班、选课记录和文件中的账号。</p>
+            <p class="notice error" role="alert">存在未匹配的账号，本次无法导入。请核对教学班、选课记录和文件中的账号。</p>
         <% } else { %>
             <p>所有匹配学生均已有成绩。如需更正，请在下方名单逐个修改。</p>
         <% } %>

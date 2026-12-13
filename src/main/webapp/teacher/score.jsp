@@ -1,161 +1,104 @@
-<%--
-  成绩管理 — 教师端
-
-  联表分页展示 + 行内编辑四科成绩 + Excel 导出入口。
---%>
-<%@ page import="vo.Teacher" %>
-<%@ page import="dao.ScoreD" %>
-<%@ page import="java.util.List, util.ListPage" %>
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
-<!DOCTYPE html>
-<html>
-<head>
-    <title>成绩管理</title>
-    <link href="${pageContext.request.contextPath}/resources/css/default.css" rel="stylesheet"/>
-    <script src="${pageContext.request.contextPath}/resources/js/jquery-1.10.2.js"></script>
-</head>
-<body>
-<%-- 身份校验：未登录或非教师角色重定向到登录页 --%>
+<%@ page import="vo.Teacher, util.SecurityUtil, dao.ScoreD, java.util.List, util.ListPage" %>
 <%
     Object info = session.getAttribute("info");
     if (!(info instanceof Teacher)) {
         response.sendRedirect(request.getContextPath() + "/login.jsp");
         return;
     }
-    Teacher teacher = (Teacher) info;
     ListPage listPage = (ListPage) request.getAttribute("listPage");
     if (listPage == null) {
         response.sendRedirect(request.getContextPath() + "/one_page_score");
         return;
     }
-    List<ScoreD.ScoreWithStudent> stus = (List<ScoreD.ScoreWithStudent>) request.getAttribute("onePageScore");
+    List<ScoreD.ScoreWithStudent> scores = (List<ScoreD.ScoreWithStudent>) request.getAttribute("onePageScore");
     boolean singleStudentView = Boolean.TRUE.equals(request.getAttribute("singleStudentView"));
+    String[] subjects = {"数据结构", "操作系统", "计算机网络", "计算机组成原理"};
+    String[] fields = {"dataStructure", "operatingSystem", "computerNetwork", "computerOrganization"};
     if (session.getAttribute("csrf_token") == null) {
-        session.setAttribute("csrf_token", util.SecurityUtil.generateCsrfToken());
+        SecurityUtil.refreshCsrfToken(session);
     }
+    String csrf = SecurityUtil.escapeHtml((String) session.getAttribute("csrf_token"));
 %>
-<div id="page" class="container">
-    <div id="header">
-        <div id="logo">
-            <img src="${pageContext.request.contextPath}/image?id=<%=util.SecurityUtil.escapeHtml(teacher.getId())%>"/>
-            <h1><%=util.SecurityUtil.escapeHtml(teacher.getName())%></h1>
-        </div>
-        <%-- 导航菜单：根据角色显示不同的菜单项 --%>
-        <div id="menu">
-            <ul>
-        <%-- 管理员菜单 --%>
-        <% if ("admin".equals(teacher.getRole())) { %>
-                <li><a href="${pageContext.request.contextPath}/admin_dashboard?tab=logs">操作日志</a></li>
-                <li><a href="${pageContext.request.contextPath}/admin_dashboard?tab=teachers">教师管理</a></li>
-                <li><a href="${pageContext.request.contextPath}/one_page_student">学生管理</a></li>
-                <li class="current_page_item"><a href="${pageContext.request.contextPath}/one_page_score">成绩管理</a></li>
-                <li><a href="${pageContext.request.contextPath}/courses">课程与教学班</a></li>
-                <li><a href="${pageContext.request.contextPath}/score_statistics">统计看板</a></li>
-                <li><a href="${pageContext.request.contextPath}/teacher/announcements.jsp">公告管理</a></li>
-                <li><a onclick="return confirm('确认退出?');" href="${pageContext.request.contextPath}/exit">退出</a></li>
-        <%-- 普通教师菜单 --%>
-        <% } else { %>
-                <li><a href="${pageContext.request.contextPath}/teacher/personal.jsp">个人信息</a></li>
-                <li><a href="${pageContext.request.contextPath}/one_page_student">学生管理</a></li>
-                <li class="current_page_item"><a href="${pageContext.request.contextPath}/one_page_score">成绩管理</a></li>
-                <li><a href="${pageContext.request.contextPath}/courses">课程与教学班</a></li>
-                <li><a href="${pageContext.request.contextPath}/score_statistics">统计看板</a></li>
-                <li><a href="${pageContext.request.contextPath}/teacher/announcements.jsp">公告管理</a></li>
-                <li><a onclick="return confirm('确认退出?');" href="${pageContext.request.contextPath}/exit">退出</a></li>
-        <% } %>
-            </ul>
-        </div>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <%@ include file="/WEB-INF/head.jspf" %>
+    <title>成绩管理 · 蚀山教务管理系统</title>
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/resources/css/staff.css">
+    <script defer src="${pageContext.request.contextPath}/resources/js/staff.js"></script>
+</head>
+<body>
+<% request.setAttribute("activeNav", "scores"); %>
+<%@ include file="/WEB-INF/header.jspf" %>
+<main class="container" id="main">
+    <div class="page-head">
+        <h1 class="page-title">成绩管理</h1>
+        <span class="muted">共 <%=(Integer) request.getAttribute("totalCount")%> 名学生</span>
     </div>
-    <div id="main">
-        <div class="top">
-            <h2>学生成绩管理</h2>
-            <hr/>
-        </div>
-        <%
-            if (!singleStudentView) {
-        %>
-        <%-- 导出Excel按钮：仅在查看全部学生时显示 --%>
-        <input type="button" class="btn-add" onclick="location.href='${pageContext.request.contextPath}/teacher/score_excel.jsp';" value="导出 Excel">
-        <% } else { %>
-        <a href="${pageContext.request.contextPath}/one_page_score">查看全部成绩</a>
+    <div class="panel toolbar staff-tools">
+        <form class="staff-search" role="search" action="${pageContext.request.contextPath}/one_page_score" method="get">
+            <label for="score-id">学号</label>
+            <input id="score-id" type="search" name="id" value="<%=SecurityUtil.escapeHtml(request.getParameter("id"))%>" placeholder="输入完整学号">
+            <button class="btn primary" type="submit"><svg class="staff-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>查询</button>
+            <a class="btn" href="${pageContext.request.contextPath}/one_page_score"><svg class="staff-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.3 8.3 0 1 1 1 6"/></svg><%=singleStudentView ? "查看全部成绩" : "重置"%></a>
+        </form>
+        <% if (!singleStudentView) { %>
+            <a class="btn" href="${pageContext.request.contextPath}/teacher/score_excel.jsp"><svg class="staff-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>导出 Excel</a>
         <% } %>
-        <%-- 成绩表格：展示学号、姓名、专业及四门课程成绩 --%>
-        <div class="table">
-            <table id="table">
-                <tr>
-                    <th>学号</th>
-                    <th>姓名</th>
-                    <th>专业</th>
-                    <th>数据结构</th>
-                    <th>操作系统</th>
-                    <th>计算机网络</th>
-                    <th>计算机组成原理</th>
-                    <th>操作</th>
-                </tr>
-                <% if (stus.isEmpty()) { %>
-                    <tr><td colspan="8">暂无成绩记录</td></tr>
+    </div>
+    <div class="panel">
+        <div class="table-wrap">
+            <table id="table" aria-label="学生成绩">
+                <thead>
+                    <tr>
+                        <th>学号</th><th>姓名</th><th>专业</th>
+                        <% for (String subject : subjects) { %><th><%=subject%></th><% } %>
+                        <th class="staff-operation">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <% if (scores.isEmpty()) { %>
+                    <tr><td colspan="8" class="empty"><%=singleStudentView ? "未找到该学号的成绩记录" : "暂无成绩记录"%></td></tr>
                 <% }
-                    for (ScoreD.ScoreWithStudent score : stus) {
-                        String formId = "form_score_" + score.getId();
+                    int row = 0;
+                    for (ScoreD.ScoreWithStudent score : scores) {
+                        String formId = "score-" + (++row);
+                        String id = SecurityUtil.escapeHtml(score.getId());
+                        String[] values = {score.getDataStructure(), score.getOperatingSystem(),
+                                score.getComputerNetwork(), score.getComputerOrganization()};
                 %>
-                        <tr>
-                            <td><%=util.SecurityUtil.escapeHtml(score.getId())%></td>
-                            <td><%=util.SecurityUtil.escapeHtml(score.getStudentName() != null ? score.getStudentName() : "")%></td>
-                            <td><%=util.SecurityUtil.escapeHtml(score.getStudentMajor() != null ? score.getStudentMajor() : "")%></td>
+                    <tr>
+                        <td class="mono"><%=id%></td>
+                        <td><%=SecurityUtil.escapeHtml(score.getStudentName())%></td>
+                        <td><%=SecurityUtil.escapeHtml(score.getStudentMajor())%></td>
+                        <% for (int col = 0; col < fields.length; col++) {
+                            String grade = SecurityUtil.escapeHtml(values[col]);
+                        %>
                             <td>
-                                <span class="view-text"><%=util.SecurityUtil.escapeHtml(score.getDataStructure() != null ? score.getDataStructure() : "")%></span>
-                                <input value="<%=util.SecurityUtil.escapeHtml(score.getDataStructure() != null ? score.getDataStructure() : "")%>" name="dataStructure" form="<%=util.SecurityUtil.escapeHtml(formId)%>" class="table-input edit-input" type="number" min="0" max="100" step="1" style="display:none">
+                                <span class="mono" data-preview><%=grade.isBlank() ? "—" : grade%></span>
+                                <input data-editor hidden form="<%=formId%>" name="<%=fields[col]%>" aria-label="<%=subjects[col]%>"
+                                       type="number" min="0" max="100" step="1" inputmode="numeric" value="<%=grade%>">
                             </td>
-                            <td>
-                                <span class="view-text"><%=util.SecurityUtil.escapeHtml(score.getOperatingSystem() != null ? score.getOperatingSystem() : "")%></span>
-                                <input value="<%=util.SecurityUtil.escapeHtml(score.getOperatingSystem() != null ? score.getOperatingSystem() : "")%>" name="operatingSystem" form="<%=util.SecurityUtil.escapeHtml(formId)%>" class="table-input edit-input" type="number" min="0" max="100" step="1" style="display:none">
-                            </td>
-                            <td>
-                                <span class="view-text"><%=util.SecurityUtil.escapeHtml(score.getComputerNetwork() != null ? score.getComputerNetwork() : "")%></span>
-                                <input value="<%=util.SecurityUtil.escapeHtml(score.getComputerNetwork() != null ? score.getComputerNetwork() : "")%>" name="computerNetwork" form="<%=util.SecurityUtil.escapeHtml(formId)%>" class="table-input edit-input" type="number" min="0" max="100" step="1" style="display:none">
-                            </td>
-                            <td>
-                                <span class="view-text"><%=util.SecurityUtil.escapeHtml(score.getComputerOrganization() != null ? score.getComputerOrganization() : "")%></span>
-                                <input value="<%=util.SecurityUtil.escapeHtml(score.getComputerOrganization() != null ? score.getComputerOrganization() : "")%>" name="computerOrganization" form="<%=util.SecurityUtil.escapeHtml(formId)%>" class="table-input edit-input" type="number" min="0" max="100" step="1" style="display:none">
-                            </td>
-                            <td class="action-cell">
-                                <form id="<%=util.SecurityUtil.escapeHtml(formId)%>" method="post" action="${pageContext.request.contextPath}/update_score" style="display:none">
-                                    <input type="hidden" name="csrf_token" value="<%=(String)session.getAttribute("csrf_token")%>">
-                                    <input type="hidden" name="index" value="<%=listPage.index()%>">
-                                    <input type="hidden" name="single" value="<%=singleStudentView%>">
-                                    <input value="<%=util.SecurityUtil.escapeHtml(score.getId())%>" name="stuno" type="hidden">
-                                </form>
-                                <button type="button" class="edit-toggle-btn">编辑</button>
-                                <input type="submit" class="save-btn" value="保存" form="<%=util.SecurityUtil.escapeHtml(formId)%>" style="display:none">
-                                <button type="button" class="cancel-btn" style="display:none">取消</button>
-                            </td>
-                        </tr>
-                <%
-                    }
-                %>
+                        <% } %>
+                        <td>
+                            <form id="<%=formId%>" class="actions staff-actions" method="post" action="${pageContext.request.contextPath}/update_score" data-row-form>
+                                <input type="hidden" name="csrf_token" value="<%=csrf%>">
+                                <input type="hidden" name="index" value="<%=listPage.index()%>">
+                                <input type="hidden" name="single" value="<%=singleStudentView%>">
+                                <input type="hidden" name="stuno" value="<%=id%>">
+                                <button type="button" class="link" data-preview data-edit>编辑</button>
+                                <button type="submit" class="link" data-editor hidden>保存</button>
+                                <button type="button" class="link" data-editor data-cancel hidden>取消</button>
+                            </form>
+                        </td>
+                    </tr>
+                <% } %>
+                </tbody>
             </table>
         </div>
         <%@ include file="/WEB-INF/teacher-pagination.jspf" %>
     </div>
-</div>
-<script>
-    // 点击编辑按钮：隐藏只读文本，显示编辑输入框和保存/取消按钮
-    $('.edit-toggle-btn').click(function(){
-        $(this).closest('tr').find('.view-text').hide();
-        $(this).closest('tr').find('.edit-input').show();
-        $(this).hide();
-        $(this).closest('tr').find('.save-btn').show();
-        $(this).closest('tr').find('.cancel-btn').show();
-    });
-    // 点击取消按钮：恢复只读显示，隐藏编辑输入框
-    $('.cancel-btn').click(function(){
-        $(this).closest('tr').find('form')[0].reset();
-        $(this).closest('tr').find('.view-text').show();
-        $(this).closest('tr').find('.edit-input').hide();
-        $(this).hide();
-        $(this).closest('tr').find('.save-btn').hide();
-        $(this).closest('tr').find('.edit-toggle-btn').show();
-    });
-</script>
+</main>
 </body>
 </html>

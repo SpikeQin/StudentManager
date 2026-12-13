@@ -12,109 +12,101 @@
         response.sendRedirect(request.getContextPath() + "/login.jsp");
         return;
     }
-    Teacher t = (Teacher) info;
     List<SubjectStat> statList = (List<SubjectStat>) request.getAttribute("statList");
     Integer totalStudents = (Integer) request.getAttribute("totalStudents");
     if (statList == null) {
         response.sendRedirect(request.getContextPath() + "/score_statistics");
         return;
     }
+    response.setHeader("Cache-Control", "no-store");
+    long valid = 0, passed = 0, excellent = 0;
+    for (SubjectStat subject : statList) {
+        valid += subject.count;
+        passed += subject.passCount;
+        excellent += subject.excellentCount;
+    }
+    String[] bands = {"0–59", "60–69", "70–79", "80–89", "90–100"};
 %>
 <!DOCTYPE html>
-<html>
+<html lang="zh-CN">
 <head>
-    <title>成绩统计看板</title>
-    <link href="${pageContext.request.contextPath}/resources/css/default.css" rel="stylesheet"/>
-    <%-- 统计看板样式：网格布局、卡片、分布柱状图、图例 --%>
-    <style>
-        .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;margin-top:20px}
-        .stat-card{border:1px solid #e2e6ea;border-radius:6px;padding:20px;background:#fff}
-        .stat-card h3{margin:0 0 12px 0;font-size:15px;color:#1e3a5f;border-bottom:1px solid #eef1f5;padding-bottom:8px}
-        .stat-row{display:flex;justify-content:space-between;padding:4px 0;font-size:13px}
-        .stat-row .label{color:#7b8c9d}
-        .stat-row .value{color:#2c3e50;font-weight:500}
-        .bar-container{height:16px;background:#eef1f5;border-radius:8px;overflow:hidden;margin:3px 0;display:flex}
-        .bar-seg{height:100%;transition:width 0.3s}
-        .bar-90{background:#27ae60}.bar-80{background:#2ecc71}.bar-70{background:#f39c12}.bar-60{background:#e67e22}.bar-fail{background:#e74c3c}
-        .legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;font-size:12px;color:#5a6c7d}
-        .legend-item{display:flex;align-items:center;gap:4px}
-        .legend-dot{width:10px;height:10px;border-radius:2px;display:inline-block}
-        .legend-dot.green{background:#27ae60}.legend-dot.light-green{background:#2ecc71}
-        .legend-dot.orange{background:#f39c12}.legend-dot.dark-orange{background:#e67e22}.legend-dot.red{background:#e74c3c}
-    </style>
+    <%@ include file="/WEB-INF/head.jspf" %>
+    <title>统计看板 · 蚀山教务管理系统</title>
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/resources/css/statistics.css">
 </head>
 <body>
-
-<div id="page" class="container">
-    <div id="header">
-        <div id="logo"><img src="${pageContext.request.contextPath}/image?id=<%=util.SecurityUtil.escapeHtml(t.getId())%>"/><h1><%=util.SecurityUtil.escapeHtml(t.getName())%></h1></div>
-        <%-- 导航菜单 --%>
-        <div id="menu">
-            <ul>
-            <%-- 管理员菜单 --%>
-            <% if ("admin".equals(t.getRole())) { %>
-                <li><a href="${pageContext.request.contextPath}/admin_dashboard?tab=logs">操作日志</a></li>
-                <li><a href="${pageContext.request.contextPath}/admin_dashboard?tab=teachers">教师管理</a></li>
-                <li><a href="${pageContext.request.contextPath}/one_page_student">学生管理</a></li>
-                <li><a href="${pageContext.request.contextPath}/one_page_score">成绩管理</a></li>
-                <li><a href="${pageContext.request.contextPath}/courses">课程与教学班</a></li>
-                <li class="current_page_item"><a href="${pageContext.request.contextPath}/score_statistics">统计看板</a></li>
-                <li><a href="${pageContext.request.contextPath}/teacher/announcements.jsp">公告管理</a></li>
-                <li><a onclick="return confirm('确认退出?');" href="${pageContext.request.contextPath}/exit">退出</a></li>
-            <%-- 普通教师菜单 --%>
-            <% } else { %>
-                <li><a href="${pageContext.request.contextPath}/teacher/personal.jsp">个人信息</a></li>
-                <li><a href="${pageContext.request.contextPath}/one_page_student">学生管理</a></li>
-                <li><a href="${pageContext.request.contextPath}/one_page_score">成绩管理</a></li>
-                <li><a href="${pageContext.request.contextPath}/courses">课程与教学班</a></li>
-                <li class="current_page_item"><a href="${pageContext.request.contextPath}/score_statistics">统计看板</a></li>
-                <li><a href="${pageContext.request.contextPath}/teacher/announcements.jsp">公告管理</a></li>
-                <li><a onclick="return confirm('确认退出?');" href="${pageContext.request.contextPath}/exit">退出</a></li>
-            <% } %>
-            </ul>
+<% request.setAttribute("activeNav", "statistics"); %>
+<%@ include file="/WEB-INF/header.jspf" %>
+<main class="container" id="main">
+    <div class="page-head">
+        <h1 class="page-title">统计看板</h1>
+        <a class="btn" href="${pageContext.request.contextPath}/teacher/score_excel.jsp">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
+                <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>
+            </svg>
+            导出 Excel
+        </a>
+    </div>
+    <dl class="stat-grid">
+        <div class="panel stat"><dt>学生总数</dt><dd class="mono"><%=totalStudents == null ? 0 : totalStudents%></dd></div>
+        <div class="panel stat"><dt>有效成绩条数</dt><dd class="mono"><%=valid%></dd></div>
+        <div class="panel stat"><dt>整体及格率</dt><dd class="mono"><%=valid == 0 ? "—" : Math.round(passed * 100.0 / valid) + "%"%></dd></div>
+        <div class="panel stat"><dt>整体优秀率</dt><dd class="mono"><%=valid == 0 ? "—" : Math.round(excellent * 100.0 / valid) + "%"%></dd></div>
+    </dl>
+    <section class="panel stat-block" aria-labelledby="summary">
+        <div class="toolbar">
+            <h2 id="summary">各科成绩</h2>
+            <span class="muted">按有效成绩统计，60 分及格，90 分优秀</span>
         </div>
-    </div>
-    <div id="main">
-        <div class="top"><h2>成绩统计看板</h2></div>
-        <%-- 统计数据展示区域 --%>
-        <% if (statList != null) { %>
-            <p style="color:#7b8c9d;margin:8px 0;">学生总数：<%=totalStudents != null ? totalStudents : 0%> 人</p>
-            <div class="stat-grid">
-            <%-- 遍历各科目统计数据，每个科目渲染为一个卡片 --%>
-            <% for (SubjectStat s : statList) { %>
-                <div class="stat-card">
-                    <h3><%=util.SecurityUtil.escapeHtml(s.name)%></h3>
-                    <div class="stat-row"><span class="label">参考人数</span><span class="value"><%=s.count%></span></div>
-                    <% if (s.count == 0) { %>
-                        <p class="stat-row">暂无有效成绩</p>
-                    <% } else { %>
-                    <div class="stat-row"><span class="label">平均分</span><span class="value"><%=s.average()%></span></div>
-                    <div class="stat-row"><span class="label">最高分</span><span class="value"><%=s.max%></span></div>
-                    <div class="stat-row"><span class="label">最低分</span><span class="value"><%=s.min%></span></div>
-                    <div class="stat-row"><span class="label">及格率</span><span class="value"><%=Math.round(s.passCount * 100.0 / s.count)%>%</span></div>
-                    <div class="stat-row"><span class="label">优秀率(>=90)</span><span class="value"><%=Math.round(s.excellentCount * 100.0 / s.count)%>%</span></div>
-                    <div style="margin-top:12px;font-size:12px;color:#7b8c9d;">分数段分布</div>
-                    <div class="bar-container">
-                        <div class="bar-seg bar-fail" style="width:<%=s.distribution[0] * 100.0 / s.count%>%"></div>
-                        <div class="bar-seg bar-60" style="width:<%=s.distribution[1] * 100.0 / s.count%>%"></div>
-                        <div class="bar-seg bar-70" style="width:<%=s.distribution[2] * 100.0 / s.count%>%"></div>
-                        <div class="bar-seg bar-80" style="width:<%=s.distribution[3] * 100.0 / s.count%>%"></div>
-                        <div class="bar-seg bar-90" style="width:<%=s.distribution[4] * 100.0 / s.count%>%"></div>
-                    </div>
-                    <%-- 图例：各分数段的颜色标识和人数 --%>
-                    <div class="legend">
-                        <span class="legend-item"><span class="legend-dot red"></span>&lt;60: <%=s.distribution[0]%></span>
-                        <span class="legend-item"><span class="legend-dot dark-orange"></span>60-69: <%=s.distribution[1]%></span>
-                        <span class="legend-item"><span class="legend-dot orange"></span>70-79: <%=s.distribution[2]%></span>
-                        <span class="legend-item"><span class="legend-dot light-green"></span>80-89: <%=s.distribution[3]%></span>
-                        <span class="legend-item"><span class="legend-dot green"></span>90-100: <%=s.distribution[4]%></span>
-                    </div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr>
+                    <th>科目</th><th>参考人数</th><th>平均分</th><th>最高分</th><th>最低分</th><th>及格率</th><th>优秀率</th>
+                </tr></thead>
+                <tbody>
+                <% for (SubjectStat s : statList) { %>
+                    <tr>
+                        <td><%=util.SecurityUtil.escapeHtml(s.name)%></td>
+                        <td class="mono"><%=s.count%></td>
+                        <% if (s.count == 0) { %>
+                            <td class="muted" colspan="5">暂无有效成绩</td>
+                        <% } else { %>
+                            <td class="mono"><strong><%=s.average()%></strong></td>
+                            <td class="mono"><%=s.max%></td>
+                            <td class="mono"><%=s.min%></td>
+                            <td class="mono"><%=Math.round(s.passCount * 100.0 / s.count)%>%</td>
+                            <td class="mono"><%=Math.round(s.excellentCount * 100.0 / s.count)%>%</td>
+                        <% } %>
+                    </tr>
+                <% } %>
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <section class="panel stat-block" aria-labelledby="distribution">
+        <div class="toolbar">
+            <h2 id="distribution">分数段分布</h2>
+            <span class="muted">条形长度表示本科目各分数段人数占比</span>
+        </div>
+        <div class="distributions">
+        <% for (SubjectStat s : statList) { %>
+            <section>
+                <h3><%=util.SecurityUtil.escapeHtml(s.name)%></h3>
+                <% if (s.count == 0) { %>
+                    <p class="empty">暂无有效成绩</p>
+                <% } else { %>
+                    <% for (int i = 0; i < bands.length; i++) { %>
+                        <div class="band">
+                            <span class="mono muted"><%=bands[i]%></span>
+                            <span class="track" aria-hidden="true"><span style="width: <%=s.distribution[i] * 100.0 / s.count%>%"></span></span>
+                            <span class="band-total"><%=s.distribution[i]%> 人</span>
+                        </div>
                     <% } %>
-                </div>
-            <% } %>
-            </div>
+                <% } %>
+            </section>
         <% } %>
-    </div>
-</div>
+        </div>
+    </section>
+</main>
 </body>
 </html>

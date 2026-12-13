@@ -3,12 +3,16 @@ package util;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
-/** 学生与成绩列表共用的页码边界和页内链接。 */
+/** 学生、成绩与操作日志列表共用的页码边界和页内链接。 */
 public record ListPage(int index, int pages) {
     public static final int SIZE = 10;
 
     public static ListPage of(String requested, int count) {
-        int pages = Math.max(1, Math.ceilDiv(count, SIZE));
+        return of(requested, count, SIZE);
+    }
+
+    public static ListPage of(String requested, int count, int pageSize) {
+        int pages = Math.max(1, Math.ceilDiv(count, pageSize));
         int index;
         try {
             index = Integer.parseInt(requested);

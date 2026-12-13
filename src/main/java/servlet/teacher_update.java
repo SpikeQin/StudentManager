@@ -42,23 +42,31 @@ public class teacher_update extends HttpServlet {
         String id = teacher.getId();
         String email = request.getParameter("email");
         String password = request.getParameter("password");
+        boolean updateEmail = email != null && !email.trim().isEmpty();
+        boolean updatePassword = password != null && !password.trim().isEmpty();
+        boolean emailSaved = false;
 
         try {
             TeacherD td = new TeacherD();
 
-            if (email != null && !email.trim().isEmpty()) {
+            if (updateEmail) {
                 td.updateEmail(id, email);
                 teacher.setEmail(email);
+                emailSaved = true;
             }
-            if (password != null && !password.trim().isEmpty()) {
+            if (updatePassword) {
                 td.updatePassword(id, password);
             }
 
             session.setAttribute("info", teacher);
-            response.sendRedirect(request.getContextPath() + "/teacher/personal.jsp");
+            session.setAttribute("profileUpdate", updateEmail
+                    ? (updatePassword ? "both" : "email")
+                    : (updatePassword ? "password" : "empty"));
         } catch (Exception e) {
-            Logger.getLogger(teacher_update.class.getName()).severe("更新失败: " + e.getMessage());
-            response.sendRedirect(request.getContextPath() + "/teacher/personal.jsp");
+            // 数据库异常消息可能包含用户提交的邮箱或密码哈希。
+            Logger.getLogger(teacher_update.class.getName()).severe("个人资料更新失败 " + e.getClass().getName());
+            session.setAttribute("profileUpdate", emailSaved ? "partial" : "failed");
         }
+        response.sendRedirect(request.getContextPath() + "/teacher/personal.jsp");
     }
 }

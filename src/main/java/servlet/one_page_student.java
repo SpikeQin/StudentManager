@@ -35,7 +35,9 @@ public class one_page_student extends HttpServlet {
         try {
             StudentD students = new StudentD();
             String key = Objects.toString(request.getParameter("key"), "").strip();
-            ListPage page = ListPage.of(request.getParameter("index"), students.getStudentCount(key));
+            int total = students.getStudentCount(key);
+            ListPage page = ListPage.of(request.getParameter("index"), total);
+            request.setAttribute("totalCount", total);
             request.setAttribute("key", key);
             request.setAttribute("listPage", page);
             request.setAttribute("pagePath", ListPage.studentPath(key));

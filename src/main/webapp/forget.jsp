@@ -1,20 +1,26 @@
-<%--
-  忘记密码 — 引导联系管理员重置
---%>
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
-<html>
+<!DOCTYPE html>
+<html lang="zh-CN">
 <head>
-    <title>找回密码</title>
-    <link href="resources/css/forget.css" type="text/css" rel="stylesheet"/>
+    <%@ include file="/WEB-INF/head.jspf" %>
+    <title>忘记密码 · 蚀山教务管理系统</title>
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/resources/css/login.css">
 </head>
-<body>
-<!-- 忘记密码提示区域 -->
-<div class="main">
-    <h3>忘记密码?</h3>
-    <p>请联系管理员重置密码</p>
-    <p>管理员邮箱：admin@example.com</p>
-    <!-- 返回登录页链接 -->
-    <a href="login.jsp" class="btn">返回登录</a>
-</div>
+<body class="login-page">
+<main class="login-box">
+    <h1 class="brand"><%@ include file="/WEB-INF/brand.jspf" %></h1>
+    <div class="panel card">
+        <nav class="login-nav" aria-label="账号服务">
+            <a href="login.jsp">登录</a>
+            <a href="forget.jsp" aria-current="page">忘记密码</a>
+        </nav>
+        <section class="recovery">
+            <h2>联系管理员重置密码</h2>
+            <p class="muted">请向学校的教务管理员提供姓名和账号，核实身份后申请重置密码。无需提供原密码。</p>
+            <p class="muted">使用新密码登录后，请在「个人中心」中修改密码。</p>
+            <a class="btn primary" href="login.jsp">返回登录</a>
+        </section>
+    </div>
+</main>
 </body>
 </html>

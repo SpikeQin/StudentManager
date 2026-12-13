@@ -1,0 +1,74 @@
+/* 与题目管理相同的筛选栏和紧凑表格。 */
+.staff-tools { margin-bottom: 12px; }
+.staff-search { display: flex; align-items: center; gap: 12px; }
+.staff-search label { color: var(--ssoj-text-2); }
+.staff-search input { width: 220px; }
+.staff-icon {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+#table td { max-width: 24em; overflow-wrap: anywhere; }
+#table td:nth-child(2) { min-width: 6em; }
+#table td:empty::after { content: '—'; }
+#table td.mono, #table td.empty { max-width: none; white-space: nowrap; }
+#table .staff-log-detail { min-width: 16em; white-space: pre-wrap; }
+#table .staff-actions, #table .staff-actions form {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: 12px;
+}
+#table .staff-operation { text-align: right; }
+input[data-editor] { width: 10em; min-width: 8em; }
+input[data-editor][type="email"] { width: 18em; }
+input[data-editor]:is([type="number"], [name="sex"], [name="stusex"]) { width: 6em; min-width: 6em; }
+
+.pagination { justify-content: flex-end; gap: 6px; }
+.pagination a, .pagination [aria-current] {
+    min-width: 30px;
+    padding: 5px 8px;
+    line-height: 20px;
+    text-align: center;
+    font-weight: 500;
+    border-radius: 4px;
+    background: var(--ssoj-bg);
+}
+.pagination a:hover { color: var(--ssoj-primary); background: var(--active-bg); }
+.pagination [aria-current] { color: #fff; background: var(--ssoj-primary); }
+
+.staff-receipt { max-width: 480px; padding: 24px; margin: 24px auto; }
+.staff-receipt dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: baseline;
+    gap: 12px 24px;
+    margin: 20px 0;
+}
+.staff-receipt dt { color: var(--ssoj-text-2); }
+.staff-receipt dd { margin: 0; overflow-wrap: anywhere; }
+.staff-receipt code { user-select: all; font-size: 16px; font-weight: 600; }
+
+@media (max-width: 720px) {
+    #table.records td { min-width: 0; max-width: none; white-space: normal; }
+    #table.records .staff-log-detail { grid-column: 1 / -1; white-space: pre-wrap; }
+    #table.records .staff-actions { justify-content: flex-start; }
+    #table.records input[data-editor] { width: 100%; min-width: 0; }
+}
+@media (max-width: 640px) {
+    .staff-tools { display: grid; grid-template-columns: auto auto 1fr; gap: 10px 8px; }
+    .staff-search { display: contents; }
+    .staff-search input { grid-column: 2 / -1; width: 100%; }
+    .staff-tools > .btn { justify-self: end; }
+    .staff-receipt { margin: 0 auto; padding: 18px; }
+    .pagination { justify-content: center; gap: 4px; }
+    .pagination .staff-page-number { display: none; }
+    .pagination a { padding-inline: 6px; }
+}
+@media (max-width: 360px) {
+    .staff-tools .staff-icon { display: none; }
+}

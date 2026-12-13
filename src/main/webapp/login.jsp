@@ -18,63 +18,57 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>账号登录 · 教务管理系统</title>
-    <link href="resources/css/login.css" rel="stylesheet">
+    <%@ include file="/WEB-INF/head.jspf" %>
+    <title>登录 · 蚀山教务管理系统</title>
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/resources/css/login.css">
+    <script defer src="${pageContext.request.contextPath}/resources/js/login.js"></script>
 </head>
-<body>
-<main class="login-container">
-    <header class="login-banner">
-        <h1>教务管理系统</h1>
-        <dl class="role-guide">
-            <dt>学生</dt><dd>查看个人成绩与教学公告</dd>
-            <dt>教师</dt><dd>维护学生信息，录入与统计成绩</dd>
-            <dt>管理员</dt><dd>管理教师账号与操作日志</dd>
-        </dl>
-    </header>
-    <section class="login-box" aria-labelledby="login-title">
-        <h2 id="login-title">账号登录</h2>
+<body class="login-page">
+<main class="login-box">
+    <h1 class="brand"><%@ include file="/WEB-INF/brand.jspf" %></h1>
+    <div class="panel card">
+        <nav class="login-nav" aria-label="账号服务">
+            <a href="login.jsp" aria-current="page">登录</a>
+            <a href="forget.jsp">忘记密码</a>
+        </nav>
         <% if (!message.isEmpty()) { %>
-        <p class="login-error" role="alert"><%= message %></p>
+            <p class="notice error" role="alert"><%=message%></p>
         <% } %>
         <form action="${pageContext.request.contextPath}/check_login" method="post">
-            <input type="hidden" name="csrf_token" value="<%= SecurityUtil.refreshCsrfToken(session) %>">
+            <input type="hidden" name="csrf_token" value="<%=SecurityUtil.refreshCsrfToken(session)%>">
             <div class="field">
                 <label for="user">账号</label>
-                <input id="user" type="text" name="user" placeholder="学号、教师号或管理员账号" autocomplete="username"
-                       value="<%= SecurityUtil.escapeHtml(rememberedAccount) %>" required>
+                <input id="user" type="text" name="user" placeholder="请输入学号、教师号或管理员账号" autocomplete="username"
+                       value="<%=SecurityUtil.escapeHtml(rememberedAccount)%>" required>
             </div>
             <div class="field">
                 <label for="password">密码</label>
-                <input id="password" type="password" name="password" autocomplete="current-password" required>
+                <div class="password-wrap">
+                    <input id="password" type="password" name="password" placeholder="请输入密码" autocomplete="current-password" required>
+                    <button id="show-password" type="button" aria-label="显示密码" aria-pressed="false" aria-controls="password">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
+                            <circle cx="12" cy="12" r="3"/>
+                            <path class="slash" d="M3 3l18 18"/>
+                        </svg>
+                    </button>
+                </div>
             </div>
             <div class="field">
                 <label for="code">验证码</label>
                 <div class="code-row">
-                    <input id="code" type="text" name="code" placeholder="4 位数字" inputmode="numeric" maxlength="4"
-                           pattern="[0-9]{4}" autocomplete="off" required>
-                    <button class="code-refresh" type="button" aria-label="更换验证码图片" onclick="refreshCode()">
+                    <input id="code" type="text" name="code" placeholder="请输入 4 位数字" inputmode="numeric"
+                           maxlength="4" pattern="[0-9]{4}" autocomplete="off" required>
+                    <button class="link code-refresh" type="button" aria-label="更换验证码图片">
                         <img id="codeImg" src="code.jsp" width="80" height="30" alt="图形验证码">
                         <span>换一张</span>
                     </button>
                 </div>
             </div>
-            <div class="extra">
-                <label><input type="checkbox" name="remember" value="true"<%= rememberedAccount.isEmpty() ? "" : " checked" %>>记住账号</label>
-                <a href="forget.jsp">忘记密码</a>
-            </div>
-            <button type="submit" class="login-btn">登录</button>
+            <label class="remember"><input type="checkbox" name="remember" value="true"<%=rememberedAccount.isEmpty() ? "" : " checked"%>>记住账号</label>
+            <button type="submit" class="btn primary">登录</button>
         </form>
-    </section>
+    </div>
 </main>
-<script>
-    function refreshCode() {
-        document.getElementById("codeImg").src = "code.jsp?" + Math.random();
-        var input = document.getElementById("code");
-        input.value = "";
-        input.focus();
-    }
-</script>
 </body>
 </html>

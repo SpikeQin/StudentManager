@@ -1,102 +1,141 @@
-<%--
-  成绩信息 — 学生端
-
-  展示四科成绩 + PDF 导出链接。
---%>
-<%@ page import="vo.Student" %>
-<%@ page import="dao.ScoreD" %>
-<%@ page import="util.SecurityUtil" %>
-<%@ page import="java.util.logging.Level" %>
-<%@ page import="java.util.logging.Logger" %>
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
-<!DOCTYPE html>
-<html>
-<head>
-    <title>成绩信息</title>
-    <link href="${pageContext.request.contextPath}/resources/css/default.css" rel="stylesheet"/>
-</head>
-<body>
-<%-- 权限校验：验证学生登录状态，未登录则重定向到登录页 --%>
+<%@ page import="vo.Student, dao.ScoreD, util.SecurityUtil" %>
+<%!
+    // 与教师统计口径一致，缺考、空白等旧数据保留原文，不按零分计入平均分。
+    private static Integer numericScore(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        try {
+            int value = Integer.parseInt(raw.trim());
+            return value >= 0 && value <= 100 ? value : null;
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+%>
 <%
     Object info = session.getAttribute("info");
     if (!(info instanceof Student)) {
         response.sendRedirect(request.getContextPath() + "/login.jsp");
         return;
     }
-    Student student = (Student) info;
     response.setHeader("Cache-Control", "no-store");
+    ScoreD.ScoreWithStudent result = null;
+    boolean loadFailed = false;
+    try {
+        result = new ScoreD().findWithIdWithStudent(((Student) info).getId());
+    } catch (Exception e) {
+        application.log("成绩查询失败", e);
+        loadFailed = true;
+    }
 %>
-<div id="page" class="container">
-    <div id="header">
-        <!-- 学生端顶部信息与导航菜单 -->
-        <div id="logo">
-            <img src="${pageContext.request.contextPath}/image?id=<%=util.SecurityUtil.escapeHtml(student.getId())%>"/>
-            <h1><%=util.SecurityUtil.escapeHtml(student.getName())%></h1>
-        </div>
-        <div id="menu">
-            <ul>
-                <li><a href="${pageContext.request.contextPath}/student/personal.jsp">个人信息</a></li>
-                <li class="current_page_item"><a href="${pageContext.request.contextPath}/student/main.jsp">成绩信息</a></li>
-                <li><a href="${pageContext.request.contextPath}/courses">选课与成绩</a></li>
-                <li><a href="${pageContext.request.contextPath}/student/announcements.jsp">公告</a></li>
-                <li><a onclick="return confirm('确认退出?');" href="${pageContext.request.contextPath}/exit">退出登录</a></li>
-            </ul>
-        </div>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <%@ include file="/WEB-INF/head.jspf" %>
+    <title>我的成绩 · 蚀山教务管理系统</title>
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/resources/css/personal.css">
+</head>
+<body>
+<% request.setAttribute("activeNav", "results"); %>
+<%@ include file="/WEB-INF/header.jspf" %>
+<main class="container" id="main">
+    <div class="page-head">
+        <h1 class="page-title">我的成绩</h1>
+        <% if (result != null) { %>
+            <a class="btn primary" href="pdf.jsp" aria-label="下载个人成绩单 PDF">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
+                    <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>
+                </svg>
+                下载成绩单 PDF
+            </a>
+        <% } %>
     </div>
-    <div id="main">
-        <div class="top">
-            <h2>成绩信息</h2>
-            <hr/>
+    <% if (loadFailed) { %>
+        <div class="notice error" role="alert">
+            成绩查询失败。<a class="link" href="main.jsp">重新加载</a>
         </div>
-        <!-- 学生成绩表格：包含基本信息及四门课程成绩 -->
-        <div class="table">
-            <table frame="box" align="center">
-                <tr>
-                    <th>学号</th>
-                    <th>姓名</th>
-                    <th>专业</th>
-                    <th>数据结构</th>
-                    <th>操作系统</th>
-                    <th>计算机网络</th>
-                    <th>计算机组成原理</th>
-                    <th>操作</th>
-                </tr>
-                <%
-                    try {
-                        ScoreD scoD = new ScoreD();
-                        ScoreD.ScoreWithStudent stu = scoD.findWithIdWithStudent(student.getId());
-                        if (stu == null) { // 防止无成绩记录时 NPE
-                %>
-                <tr>
-                    <td colspan="8" style="text-align:center;color:#999;">暂无成绩记录</td>
-                </tr>
-                <%
-                        } else {
-                %>
-                <tr>
-                    <td><%=util.SecurityUtil.escapeHtml(stu.getId())%></td>
-                    <td><%=util.SecurityUtil.escapeHtml(stu.getStudentName())%></td>
-                    <td><%=util.SecurityUtil.escapeHtml(stu.getStudentMajor())%></td>
-                    <td><%=util.SecurityUtil.escapeHtml(stu.getDataStructure())%></td>
-                    <td><%=util.SecurityUtil.escapeHtml(stu.getOperatingSystem())%></td>
-                    <td><%=util.SecurityUtil.escapeHtml(stu.getComputerNetwork())%></td>
-                    <td><%=util.SecurityUtil.escapeHtml(stu.getComputerOrganization())%></td>
-                    <td><a href="pdf.jsp" aria-label="下载个人成绩单 PDF">PDF</a></td>
-                </tr>
-                <%
-                        }
-                    } catch (Exception e) {
-                        Logger.getLogger("student_main").log(Level.WARNING, "Failed to load score", e);
-                %>
-                <tr>
-                    <td colspan="8">成绩查询失败，请稍后刷新重试。</td>
-                </tr>
-                <%
-                    }
-                %>
-            </table>
+    <% } else if (result == null) { %>
+        <div class="panel empty">暂无成绩记录</div>
+    <% } else {
+        String[] subjects = {"数据结构", "操作系统", "计算机网络", "计算机组成原理"};
+        String[] scores = {result.getDataStructure(), result.getOperatingSystem(),
+                           result.getComputerNetwork(), result.getComputerOrganization()};
+        int count = 0, sum = 0, passed = 0;
+    %>
+        <div class="personal-grid">
+            <section class="panel results" aria-labelledby="subjects">
+                <header class="personal-heading">
+                    <h2 id="subjects">四科成绩</h2>
+                    <a class="link" href="${pageContext.request.contextPath}/courses">查看学期课程成绩 →</a>
+                </header>
+                <div class="table-wrap">
+                    <table aria-labelledby="subjects">
+                        <thead>
+                        <tr>
+                            <th scope="col">科目</th>
+                            <th scope="col">成绩<span class="full-mark">（满分 100）</span></th>
+                            <th scope="col">状态</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <% for (int i = 0; i < subjects.length; i++) {
+                            String raw = scores[i];
+                            boolean blank = raw == null || raw.isBlank();
+                            Integer mark = numericScore(raw);
+                            if (mark != null) {
+                                count++;
+                                sum += mark;
+                                if (mark >= 60) passed++;
+                            }
+                        %>
+                            <tr>
+                                <td><%=subjects[i]%></td>
+                                <td>
+                                    <div class="mark">
+                                        <span class="mono"><%=blank ? "—" : SecurityUtil.escapeHtml(raw)%></span>
+                                        <% if (mark != null) { %>
+                                            <span class="mark-track" aria-hidden="true">
+                                                <span style="width: <%=mark%>%"></span>
+                                            </span>
+                                        <% } %>
+                                    </div>
+                                </td>
+                                <td>
+                                    <% if (mark == null) { %>
+                                        <span class="status idle"><%=blank ? "未录入" : "未计入"%></span>
+                                    <% } else if (mark >= 60) { %>
+                                        <span class="status success">及格</span>
+                                    <% } else { %>
+                                        <span class="status error">不及格</span>
+                                    <% } %>
+                                </td>
+                            </tr>
+                        <% } %>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <aside class="personal-stack">
+                <section class="panel personal-block">
+                    <h2>成绩概览</h2>
+                    <dl class="result-stats">
+                        <div><dt>已计分科目</dt><dd class="mono"><%=count%> / <%=subjects.length%></dd></div>
+                        <div><dt>平均分</dt><dd class="mono"><%=count == 0 ? "—" : Math.round(sum * 10.0 / count) / 10.0%></dd></div>
+                        <div><dt>及格科目</dt><dd class="mono"><%=count == 0 ? "—" : passed%></dd></div>
+                    </dl>
+                </section>
+                <section class="panel personal-block">
+                    <h2>学籍信息</h2>
+                    <dl class="personal-details">
+                        <dt>学号</dt><dd class="mono"><%=SecurityUtil.escapeHtml(result.getId())%></dd>
+                        <dt>姓名</dt><dd><%=SecurityUtil.escapeHtml(result.getStudentName())%></dd>
+                        <dt>专业</dt><dd><%=SecurityUtil.escapeHtml(result.getStudentMajor())%></dd>
+                    </dl>
+                </section>
+            </aside>
         </div>
-    </div>
-</div>
+    <% } %>
+</main>
 </body>
 </html>

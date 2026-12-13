@@ -37,11 +37,14 @@ public class one_page_score extends HttpServlet {
             ScoreD scores = new ScoreD();
             String id = request.getParameter("id");
             if (id == null || id.isBlank()) {
-                ListPage page = ListPage.of(request.getParameter("index"), scores.getScoreCount());
+                int total = scores.getScoreCount();
+                ListPage page = ListPage.of(request.getParameter("index"), total);
+                request.setAttribute("totalCount", total);
                 request.setAttribute("listPage", page);
                 request.setAttribute("onePageScore", scores.getOnePageWithStudent(page.index(), ListPage.SIZE));
             } else {
                 ScoreWithStudent score = scores.findWithIdWithStudent(id);
+                request.setAttribute("totalCount", score == null ? 0 : 1);
                 request.setAttribute("singleStudentView", true);
                 request.setAttribute("listPage", new ListPage(1, 1));
                 request.setAttribute("onePageScore", score == null ? List.of() : List.of(score));

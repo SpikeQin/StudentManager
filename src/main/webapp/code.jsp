@@ -17,7 +17,7 @@
     Graphics g = image.getGraphics();
 
     // 填充浅灰色背景
-    g.setColor(new Color(245, 245, 245));
+    g.setColor(new Color(238, 243, 254));
     g.fillRect(0, 0, width, height);
 
     // 生成 1000~9999 之间的随机4位数字验证码
@@ -28,7 +28,7 @@
     session.setAttribute("randStr", randStr);
 
     // 在图片上绘制深色验证码文字
-    g.setColor(new Color(50, 50, 50));
+    g.setColor(new Color(31, 35, 41));
     g.setFont(new Font("Arial", Font.BOLD, 22));
     g.drawString(randStr, 12, 24);
 

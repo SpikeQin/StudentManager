@@ -1,0 +1,52 @@
+<%@ page pageEncoding="UTF-8" %>
+<%
+    {
+        Object ssAccount = session.getAttribute("info");
+        boolean ssIsStudent = ssAccount instanceof vo.Student;
+        boolean ssIsAdmin = ssAccount instanceof vo.Teacher && "admin".equals(((vo.Teacher) ssAccount).getRole());
+        String ssId = ssIsStudent ? ((vo.Student) ssAccount).getId() : ((vo.Teacher) ssAccount).getId();
+        String ssName = ssIsStudent ? ((vo.Student) ssAccount).getName() : ((vo.Teacher) ssAccount).getName();
+        String ssRole = ssIsStudent ? "学生" : ssIsAdmin ? "管理员" : "教师";
+        if (ssName == null || ssName.isBlank()) ssName = ssRole;
+        String ssContext = request.getContextPath();
+        String ssProfile = ssContext + (ssIsStudent ? "/student/personal.jsp" : "/teacher/personal.jsp");
+%>
+<a class="skip-link" href="#main">跳到正文</a>
+<header class="header">
+    <div class="header-inner">
+        <a class="brand" href="<%=ssContext + util.AccountHome.pathFor(ssAccount)%>">
+            <%@ include file="/WEB-INF/brand.jspf" %>
+        </a>
+        <nav class="nav" aria-label="主导航">
+            <% if (ssIsStudent) { %>
+                <a href="<%=ssContext%>/student/main.jsp" aria-current="${activeNav == 'results' ? 'page' : 'false'}">我的成绩</a>
+                <a href="<%=ssContext%>/courses" aria-current="${activeNav == 'courses' ? 'page' : 'false'}">选课与成绩</a>
+                <a href="<%=ssContext%>/student/announcements.jsp" aria-current="${activeNav == 'announcements' ? 'page' : 'false'}">教学公告</a>
+            <% } else { %>
+                <% if (ssIsAdmin) { %>
+                    <a href="<%=ssContext%>/admin_dashboard?tab=logs" aria-current="${activeNav == 'logs' ? 'page' : 'false'}">操作日志</a>
+                    <a href="<%=ssContext%>/admin_dashboard?tab=teachers" aria-current="${activeNav == 'teachers' ? 'page' : 'false'}">教师管理</a>
+                <% } %>
+                <a href="<%=ssContext%>/one_page_student" aria-current="${activeNav == 'students' ? 'page' : 'false'}">学生管理</a>
+                <a href="<%=ssContext%>/one_page_score" aria-current="${activeNav == 'scores' ? 'page' : 'false'}">成绩管理</a>
+                <a href="<%=ssContext%>/courses" aria-current="${activeNav == 'courses' ? 'page' : 'false'}">课程与教学班</a>
+                <a href="<%=ssContext%>/score_statistics" aria-current="${activeNav == 'statistics' ? 'page' : 'false'}">统计看板</a>
+                <a href="<%=ssContext%>/teacher/announcements.jsp" aria-current="${activeNav == 'announcements' ? 'page' : 'false'}">公告管理</a>
+            <% } %>
+            <a href="<%=ssProfile%>" aria-current="${activeNav == 'profile' ? 'page' : 'false'}">个人中心</a>
+        </nav>
+        <details class="account">
+            <summary class="user">
+                <span class="user-avatar" aria-hidden="true"><%=util.SecurityUtil.escapeHtml(ssName.substring(0, ssName.offsetByCodePoints(0, 1)))%></span>
+                <span class="user-name"><%=util.SecurityUtil.escapeHtml(ssName)%></span>
+                <svg class="user-arrow" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+            </summary>
+            <div class="account-menu">
+                <div class="account-meta"><%=ssRole%> · <span class="mono"><%=util.SecurityUtil.escapeHtml(ssId)%></span></div>
+                <a href="<%=ssProfile%>">个人中心</a>
+                <a href="<%=ssContext%>/exit" data-confirm="确认退出登录？">退出登录</a>
+            </div>
+        </details>
+    </div>
+</header>
+<% } %>

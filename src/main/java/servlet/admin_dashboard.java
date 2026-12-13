@@ -1,6 +1,7 @@
 package servlet;
 
 import util.SecurityUtil;
+import util.ListPage;
 import dao.TeacherD;
 import dao.LogD;
 import util.LogUtil;
@@ -54,19 +55,14 @@ public class admin_dashboard extends HttpServlet {
             throws ServletException, IOException {
         try {
             LogD ld = new LogD();
-            int page;
-            try {
-                String index = req.getParameter("index");
-                page = (index == null) ? 1 : Integer.parseInt(index);
-            } catch (NumberFormatException e) {
-                page = 1;
-            }
             int size = 20;
-            ArrayList<OperationLog> logs = ld.getOnePage(page, size);
             int count = ld.getLogCount();
-            int sumIndex = count % size == 0 ? count / size : count / size + 1;
+            ListPage page = ListPage.of(req.getParameter("index"), count, size);
+            ArrayList<OperationLog> logs = ld.getOnePage(page.index(), size);
+            req.setAttribute("totalCount", count);
+            req.setAttribute("listPage", page);
+            req.setAttribute("pagePath", "/admin_dashboard?tab=logs");
             req.setAttribute("logList", logs);
-            req.setAttribute("logSumIndex", sumIndex);
             req.getRequestDispatcher("/admin/logs.jsp").forward(req, resp);
         } catch (Exception e) {
             e.printStackTrace();

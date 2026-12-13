@@ -1,0 +1,105 @@
+/* 成绩、个人中心和师生公告 */
+.personal-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(310px, 32%);
+    align-items: start;
+    gap: 16px;
+}
+.personal-stack {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    min-width: 0;
+}
+.personal-block { padding: 16px 20px 18px; }
+.personal-block > h2, .personal-heading h2 { font-size: 14px; }
+.personal-block > h2 { margin-bottom: 14px; }
+.personal-heading, .bulletin header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+}
+.personal-heading { padding: 16px 20px 14px; font-size: 13px; }
+.personal-details {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 10px 12px;
+    margin: 0;
+}
+.personal-details dt, .result-stats dt { color: var(--ssoj-text-2); }
+.personal-details dd, .result-stats dd { margin: 0; overflow-wrap: anywhere; }
+.personal-details dd:empty::after { content: '—'; }
+
+/* 个人成绩 */
+.results { overflow: hidden; }
+.results th, .results td { padding-inline: 20px; }
+.results td { padding-block: 15px; }
+.results th:nth-child(2) { width: 48%; }
+.mark { display: flex; align-items: center; gap: 12px; overflow-wrap: anywhere; }
+.mark .mono { min-width: 3ch; font-size: 14px; }
+.mark-track {
+    flex: 1;
+    height: 6px;
+    border-radius: 3px;
+    background: #f0f2f5;
+}
+.mark-track span { display: block; height: 100%; border-radius: inherit; background: var(--ssoj-primary); }
+.result-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
+.result-stats > div { display: flex; flex-direction: column-reverse; gap: 2px; }
+.result-stats dt { font-size: 12px; }
+.result-stats dd { font-size: 22px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
+
+/* 个人中心 */
+.profile-owner { overflow-wrap: anywhere; }
+.profile-form {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    align-items: center;
+    gap: 18px 12px;
+}
+.profile-form label { text-align: right; color: var(--ssoj-text-2); }
+.profile-form input[readonly] { background: var(--ssoj-bg); color: var(--ssoj-text-2); }
+.profile-form .btn { grid-column: 2; justify-self: start; }
+.profile-picture {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding-bottom: 18px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--ssoj-border);
+}
+.portrait { width: 72px; height: 72px; object-fit: cover; border-radius: 50%; }
+.avatar-fallback.portrait {
+    display: grid;
+    place-items: center;
+    font-size: 26px;
+    color: var(--ssoj-primary);
+    background: var(--active-bg);
+}
+#avatar-preview { justify-self: center; }
+#avatar-help { font-size: 12px; }
+
+/* 公告 */
+.bulletin { overflow-wrap: anywhere; }
+.bulletin h2 { font-size: 15px; }
+.bulletin .muted { font-size: 12px; }
+.bulletin header { margin-bottom: 4px; }
+.bulletin p { margin-top: 10px; white-space: pre-wrap; line-height: 1.8; }
+
+@media (max-width: 920px) {
+    .personal-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+    .personal-stack, .personal-grid { gap: 12px; }
+    .personal-block, .personal-heading { padding: 14px; }
+    .results th, .results td { padding: 12px 10px; }
+    .profile-form { grid-template-columns: 64px minmax(0, 1fr); gap: 14px 8px; }
+}
+@media (max-width: 480px) {
+    .results th:nth-child(2) { width: 31%; }
+    .mark { gap: 4px; }
+    .result-stats dd { font-size: 19px; }
+    .full-mark { display: none; }
+}
