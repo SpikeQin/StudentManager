@@ -55,6 +55,8 @@ StudentManager 用于管理学生档案和成绩。教师录入分数后，可�
 
 ## 测试与部署
 
+[GitHub Actions 验收记录](https://github.com/SpikeQin/StudentManager/actions/runs/49068060679) 覆盖 35 项自动化测试、WAR 打包、15 个 JSP 的 Jasper 编译和 MySQL 8 选课测试。测试使用临时数据库和合成学生，执行结束后不保留学生数据。
+
 在仓库根目录执行 `mvn test`。测试使用 H2 内存数据库和合成数据，无需配置 MySQL 或启动 Tomcat。覆盖建档回滚、分页筛选、10,001 条成绩的统计与导出，以及个人成绩单的权限和内容。[回归测试](src/test/java/servlet)
 
 课程模块独立保存各学期的成绩，旧四科统计、PDF 和 Excel 仍读取原成绩表。系统使用 HikariCP 管理连接，MySQL 流式结果集配合 Apache POI SXSSF 逐行生成 `.xlsx`，保留学号前导零，分数可用于公式计算。[持续集成](.github/workflows/ci.yml) 另行编译 JSP 并在独立 MySQL 8 容器中验证选课。
