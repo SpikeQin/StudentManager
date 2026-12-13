@@ -3,7 +3,7 @@
 
   分页列表 + 搜索（姓名/学号）+ 弹窗添加 + 行内编辑 + 删除。
 --%>
-<%@ page import="java.util.ArrayList" %>
+<%@ page import="java.util.List, util.ListPage" %>
 <%@ page import="vo.Student" %>
 <%@ page import="vo.Teacher" %>
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
@@ -25,8 +25,40 @@
         return;
     }
     Teacher teacher = (Teacher) info;
-    ArrayList<Student> stus = (ArrayList<Student>) session.getAttribute("onePageStudent");
-    int sumIndex = (int) session.getAttribute("sumIndex");
+    // 仅建档成功的 POST 请求会转发至此，刷新列表不会再次显示初始密码。
+    String initialPassword = (String) request.getAttribute("initialPassword");
+    if (initialPassword != null) {
+%>
+<div class="container" style="max-width:600px;align-items:center">
+    <main id="main" style="min-height:auto">
+        <div class="top"><h2>学生档案已创建</h2></div>
+        <div class="info">
+            <table>
+                <tr><td>学号</td><td><%=util.SecurityUtil.escapeHtml((String) request.getAttribute("createdStudentId"))%></td></tr>
+                <tr><td>初始密码</td><td><code id="initial-password"><%=util.SecurityUtil.escapeHtml(initialPassword)%></code></td></tr>
+            </table>
+            <p>初始密码仅显示一次，请单独告知学生，并提醒其登录后修改密码。</p>
+            <div class="page"><a href="${pageContext.request.contextPath}/one_page_student">返回学生管理</a></div>
+        </div>
+    </main>
+</div>
+<script>
+    window.addEventListener('pagehide', function () {
+        document.getElementById('initial-password').textContent = '已隐藏';
+    });
+</script>
+</body>
+</html>
+<%
+        return;
+    }
+    ListPage listPage = (ListPage) request.getAttribute("listPage");
+    if (listPage == null) {
+        response.sendRedirect(request.getContextPath() + "/one_page_student");
+        return;
+    }
+    List<Student> stus = (List<Student>) request.getAttribute("onePageStudent");
+    String key = (String) request.getAttribute("key");
     if (session.getAttribute("csrf_token") == null) {
         session.setAttribute("csrf_token", util.SecurityUtil.generateCsrfToken());
     }
@@ -46,6 +78,7 @@
                 <li><a href="${pageContext.request.contextPath}/admin_dashboard?tab=teachers">教师管理</a></li>
                 <li class="current_page_item"><a href="${pageContext.request.contextPath}/one_page_student">学生管理</a></li>
                 <li><a href="${pageContext.request.contextPath}/one_page_score">成绩管理</a></li>
+                <li><a href="${pageContext.request.contextPath}/courses">课程与教学班</a></li>
                 <li><a href="${pageContext.request.contextPath}/score_statistics">统计看板</a></li>
                 <li><a href="${pageContext.request.contextPath}/teacher/announcements.jsp">公告管理</a></li>
                 <li><a onclick="return confirm('确认退出?');" href="${pageContext.request.contextPath}/exit">退出</a></li>
@@ -54,6 +87,7 @@
                 <li><a href="${pageContext.request.contextPath}/teacher/personal.jsp">个人信息</a></li>
                 <li class="current_page_item"><a href="${pageContext.request.contextPath}/one_page_student">学生管理</a></li>
                 <li><a href="${pageContext.request.contextPath}/one_page_score">成绩管理</a></li>
+                <li><a href="${pageContext.request.contextPath}/courses">课程与教学班</a></li>
                 <li><a href="${pageContext.request.contextPath}/score_statistics">统计看板</a></li>
                 <li><a href="${pageContext.request.contextPath}/teacher/announcements.jsp">公告管理</a></li>
                 <li><a onclick="return confirm('确认退出?');" href="${pageContext.request.contextPath}/exit">退出</a></li>
@@ -65,20 +99,12 @@
         <div class="top">
             <h2>学生信息管理</h2>
             <hr/>
-            <%
-                Boolean singleStudentView = (Boolean) session.getAttribute("singleStudentView");
-                if (singleStudentView == null || !singleStudentView) {
-            %>
-            <%-- 添加学生按钮：仅在未查看单个学生时显示 --%>
             <button class="btn-add">添加学生</button>
-            <%
-                }
-            %>
             <%-- 搜索表单：按学号或姓名搜索学生 --%>
             <div class="find">
-                <form action="${pageContext.request.contextPath}/one_page_student" method="post">
-                    <input type="hidden" name="csrf_token" value="<%=(String)session.getAttribute("csrf_token")%>">
-                    <input id="find-text" type="text" name="key" placeholder="输入学号或姓名搜索">
+                <form action="${pageContext.request.contextPath}/one_page_student" method="get">
+                    <input id="find-text" type="text" name="key" value="<%=util.SecurityUtil.escapeHtml(key)%>" placeholder="输入学号或姓名搜索">
+                    <% if (!key.isEmpty()) { %><a href="${pageContext.request.contextPath}/one_page_student">清除</a><% } %>
                     <input class="find-btn" type="submit" value="搜索">
                 </form>
             </div>
@@ -94,7 +120,9 @@
                     <th>专业</th>
                     <th>操作</th>
                 </tr>
-                <%
+                <% if (stus.isEmpty()) { %>
+                    <tr><td colspan="6">没有找到匹配的学生</td></tr>
+                <% }
                     for (Student stu : stus) {
                         String formId = "form_" + stu.getId();
                 %>
@@ -116,16 +144,21 @@
                             <td class="action-cell">
                                 <form id="<%=util.SecurityUtil.escapeHtml(formId)%>" method="post" action="${pageContext.request.contextPath}/update_student" style="display:none">
                                     <input type="hidden" name="csrf_token" value="<%=(String)session.getAttribute("csrf_token")%>">
+                                    <input type="hidden" name="index" value="<%=listPage.index()%>">
+                                    <input type="hidden" name="key" value="<%=util.SecurityUtil.escapeHtml(key)%>">
                                     <input value="<%=util.SecurityUtil.escapeHtml(stu.getId())%>" name="stuno" type="hidden">
                                 </form>
                                 <button type="button" class="edit-toggle-btn">编辑</button>
                                 <input type="submit" class="save-btn" value="保存" form="<%=util.SecurityUtil.escapeHtml(formId)%>" style="display:none">
                                 <button type="button" class="cancel-btn" style="display:none">取消</button>
                                 <form method="post" action="${pageContext.request.contextPath}/delete_student" style="display:inline;">
+                                    <input type="hidden" name="csrf_token" value="<%=(String)session.getAttribute("csrf_token")%>">
+                                    <input type="hidden" name="index" value="<%=listPage.index()%>">
+                                    <input type="hidden" name="key" value="<%=util.SecurityUtil.escapeHtml(key)%>">
                                     <input type="hidden" name="id" value="<%=util.SecurityUtil.escapeHtml(stu.getId())%>">
-                                    <button type="submit" class="btn-delete" onclick="return confirm('确定要删除吗?');">删除</button>
+                                    <button type="submit" class="btn-delete" onclick="return confirm('确定删除该学生及全部成绩？此操作无法撤销。');">删除</button>
                                 </form>
-                                <a href="${pageContext.request.contextPath}/one_page_score?id=<%=util.SecurityUtil.escapeHtml(stu.getId())%>">查看成绩</a>
+                                <a href="${pageContext.request.contextPath}/one_page_score?id=<%=java.net.URLEncoder.encode(stu.getId(), java.nio.charset.StandardCharsets.UTF_8)%>">查看成绩</a>
                             </td>
                         </tr>
                 <%
@@ -133,31 +166,17 @@
                 %>
             </table>
         </div>
-        <%-- 分页控件：首页、页码、末页 --%>
-        <div class="page">
-            <% if (sumIndex > 1) { %>
-            <a href="${pageContext.request.contextPath}/one_page_student?index=1">首页</a>
-            <% } %>
-            <%
-                for (int i = 1; i <= sumIndex; i++) {
-            %>
-            <a href="${pageContext.request.contextPath}/one_page_student?index=<%=i%>">第<%=i%>页</a>
-            <%
-                }
-            %>
-            <% if (sumIndex > 1) { %>
-            <a href="${pageContext.request.contextPath}/one_page_student?index=<%=sumIndex%>">末页</a>
-            <% } %>
-        </div>
+        <%@ include file="/WEB-INF/teacher-pagination.jspf" %>
         <%-- 添加学生弹窗表单 --%>
         <div id="addDialog" title="添加学生">
             <form action="${pageContext.request.contextPath}/add_student" method="post">
                 <input type="hidden" name="csrf_token" value="<%=(String)session.getAttribute("csrf_token")%>">
-                学号: <input type="text" name="id" required><br>
-                姓名: <input type="text" name="name" required><br>
-                性别: <input type="text" name="sex"><br>
-                专业: <input type="text" name="major"><br>
+                学号: <input type="text" name="id" maxlength="50" required><br>
+                姓名: <input type="text" name="name" maxlength="50" required><br>
+                性别: <input type="text" name="sex" maxlength="50"><br>
+                专业: <input type="text" name="major" maxlength="50"><br>
                 入学日期: <input type="month" name="school_date"><br>
+                <p>添加成功后会显示一次初始密码。</p>
                 <hr>
                 <input type="button" value="取消" onclick="$('#addDialog').dialog('close')" style="float:right">
                 <input type="submit" value="添加" style="float:right;margin-right:10px">
@@ -180,6 +199,7 @@
     });
     // 点击取消按钮：恢复只读显示，隐藏编辑输入框
     $('.cancel-btn').click(function(){
+        $(this).closest('tr').find('form')[0].reset();
         $(this).closest('tr').find('.view-text').show();
         $(this).closest('tr').find('.edit-input').hide();
         $(this).hide();

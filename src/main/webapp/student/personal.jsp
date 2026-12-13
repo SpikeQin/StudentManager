@@ -38,6 +38,7 @@
             <ul>
                 <li class="current_page_item"><a href="${pageContext.request.contextPath}/student/personal.jsp">个人信息</a></li>
                 <li><a href="${pageContext.request.contextPath}/student/main.jsp">成绩信息</a></li>
+                <li><a href="${pageContext.request.contextPath}/courses">选课与成绩</a></li>
                 <li><a href="${pageContext.request.contextPath}/student/announcements.jsp">公告</a></li>
                 <li><a onclick="return confirm('确认退出?');" href="${pageContext.request.contextPath}/exit">退出登录</a></li>
             </ul>

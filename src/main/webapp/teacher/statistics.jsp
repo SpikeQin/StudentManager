@@ -1,22 +1,22 @@
 <%--
   成绩统计看板 — 教师 / 管理员
 
-  Chart.js 柱状图展示四科统计指标（最高/最低/平均分、及格率、优秀率、五段分布）。
+  分布条和人数展示四科统计指标（最高/最低/平均分、及格率、优秀率、五段分布）。
 --%>
-<%@ page import="vo.Teacher, servlet.score_statistics.SubjectStat, java.util.ArrayList" %>
+<%@ page import="vo.Teacher, servlet.score_statistics.SubjectStat, java.util.List" %>
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%-- 身份校验：未登录或非教师角色重定向到登录页；若无统计数据则请求数据 --%>
 <%
     Object info = session.getAttribute("info");
     if (!(info instanceof Teacher)) {
-        response.sendRedirect("${pageContext.request.contextPath}/login.jsp");
+        response.sendRedirect(request.getContextPath() + "/login.jsp");
         return;
     }
     Teacher t = (Teacher) info;
-    ArrayList<SubjectStat> statList = (ArrayList<SubjectStat>) request.getAttribute("statList");
+    List<SubjectStat> statList = (List<SubjectStat>) request.getAttribute("statList");
     Integer totalStudents = (Integer) request.getAttribute("totalStudents");
     if (statList == null) {
-        response.sendRedirect("${pageContext.request.contextPath}/score_statistics");
+        response.sendRedirect(request.getContextPath() + "/score_statistics");
         return;
     }
 %>
@@ -34,7 +34,7 @@
         .stat-row .label{color:#7b8c9d}
         .stat-row .value{color:#2c3e50;font-weight:500}
         .bar-container{height:16px;background:#eef1f5;border-radius:8px;overflow:hidden;margin:3px 0;display:flex}
-        .bar-seg{height:100%;min-width:2px;transition:width 0.3s}
+        .bar-seg{height:100%;transition:width 0.3s}
         .bar-90{background:#27ae60}.bar-80{background:#2ecc71}.bar-70{background:#f39c12}.bar-60{background:#e67e22}.bar-fail{background:#e74c3c}
         .legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;font-size:12px;color:#5a6c7d}
         .legend-item{display:flex;align-items:center;gap:4px}
@@ -57,6 +57,7 @@
                 <li><a href="${pageContext.request.contextPath}/admin_dashboard?tab=teachers">教师管理</a></li>
                 <li><a href="${pageContext.request.contextPath}/one_page_student">学生管理</a></li>
                 <li><a href="${pageContext.request.contextPath}/one_page_score">成绩管理</a></li>
+                <li><a href="${pageContext.request.contextPath}/courses">课程与教学班</a></li>
                 <li class="current_page_item"><a href="${pageContext.request.contextPath}/score_statistics">统计看板</a></li>
                 <li><a href="${pageContext.request.contextPath}/teacher/announcements.jsp">公告管理</a></li>
                 <li><a onclick="return confirm('确认退出?');" href="${pageContext.request.contextPath}/exit">退出</a></li>
@@ -65,6 +66,7 @@
                 <li><a href="${pageContext.request.contextPath}/teacher/personal.jsp">个人信息</a></li>
                 <li><a href="${pageContext.request.contextPath}/one_page_student">学生管理</a></li>
                 <li><a href="${pageContext.request.contextPath}/one_page_score">成绩管理</a></li>
+                <li><a href="${pageContext.request.contextPath}/courses">课程与教学班</a></li>
                 <li class="current_page_item"><a href="${pageContext.request.contextPath}/score_statistics">统计看板</a></li>
                 <li><a href="${pageContext.request.contextPath}/teacher/announcements.jsp">公告管理</a></li>
                 <li><a onclick="return confirm('确认退出?');" href="${pageContext.request.contextPath}/exit">退出</a></li>
@@ -83,20 +85,21 @@
                 <div class="stat-card">
                     <h3><%=util.SecurityUtil.escapeHtml(s.name)%></h3>
                     <div class="stat-row"><span class="label">参考人数</span><span class="value"><%=s.count%></span></div>
-                    <div class="stat-row"><span class="label">平均分</span><span class="value"><%=s.avg%></span></div>
+                    <% if (s.count == 0) { %>
+                        <p class="stat-row">暂无有效成绩</p>
+                    <% } else { %>
+                    <div class="stat-row"><span class="label">平均分</span><span class="value"><%=s.average()%></span></div>
                     <div class="stat-row"><span class="label">最高分</span><span class="value"><%=s.max%></span></div>
-                    <div class="stat-row"><span class="label">最低分</span><span class="value"><%=s.min == Integer.MAX_VALUE ? "-" : s.min%></span></div>
-                    <div class="stat-row"><span class="label">及格率</span><span class="value"><%=s.count > 0 ? Math.round(s.passCount * 100.0 / s.count) : 0%>%</span></div>
-                    <div class="stat-row"><span class="label">优秀率(>=90)</span><span class="value"><%=s.count > 0 ? Math.round(s.excellentCount * 100.0 / s.count) : 0%>%</span></div>
+                    <div class="stat-row"><span class="label">最低分</span><span class="value"><%=s.min%></span></div>
+                    <div class="stat-row"><span class="label">及格率</span><span class="value"><%=Math.round(s.passCount * 100.0 / s.count)%>%</span></div>
+                    <div class="stat-row"><span class="label">优秀率(>=90)</span><span class="value"><%=Math.round(s.excellentCount * 100.0 / s.count)%>%</span></div>
                     <div style="margin-top:12px;font-size:12px;color:#7b8c9d;">分数段分布</div>
-                    <%-- 分数段分布柱状图：计算最大分段值以等比缩放各段宽度 --%>
-                    <% int maxSeg = 1; for (int v : s.distribution) if (v > maxSeg) maxSeg = v; %>
                     <div class="bar-container">
-                        <div class="bar-seg bar-fail" style="width:<%=s.distribution[0] * 100.0 / maxSeg%>%"></div>
-                        <div class="bar-seg bar-60" style="width:<%=s.distribution[1] * 100.0 / maxSeg%>%"></div>
-                        <div class="bar-seg bar-70" style="width:<%=s.distribution[2] * 100.0 / maxSeg%>%"></div>
-                        <div class="bar-seg bar-80" style="width:<%=s.distribution[3] * 100.0 / maxSeg%>%"></div>
-                        <div class="bar-seg bar-90" style="width:<%=s.distribution[4] * 100.0 / maxSeg%>%"></div>
+                        <div class="bar-seg bar-fail" style="width:<%=s.distribution[0] * 100.0 / s.count%>%"></div>
+                        <div class="bar-seg bar-60" style="width:<%=s.distribution[1] * 100.0 / s.count%>%"></div>
+                        <div class="bar-seg bar-70" style="width:<%=s.distribution[2] * 100.0 / s.count%>%"></div>
+                        <div class="bar-seg bar-80" style="width:<%=s.distribution[3] * 100.0 / s.count%>%"></div>
+                        <div class="bar-seg bar-90" style="width:<%=s.distribution[4] * 100.0 / s.count%>%"></div>
                     </div>
                     <%-- 图例：各分数段的颜色标识和人数 --%>
                     <div class="legend">
@@ -106,6 +109,7 @@
                         <span class="legend-item"><span class="legend-dot light-green"></span>80-89: <%=s.distribution[3]%></span>
                         <span class="legend-item"><span class="legend-dot green"></span>90-100: <%=s.distribution[4]%></span>
                     </div>
+                    <% } %>
                 </div>
             <% } %>
             </div>

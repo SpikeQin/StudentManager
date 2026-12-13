@@ -32,8 +32,9 @@ public class StudentD {
                 if (stu != null && PasswordUtil.verifyPassword(password, stu.getPassword())) {
                     // 旧版明文密码 → 安全哈希
                     if (PasswordUtil.needsRehash(stu.getPassword())) {
-                        updateStudentPasswordInternal(conn, user, PasswordUtil.hashPassword(password));
-                        stu.setPassword(PasswordUtil.hashPassword(password));
+                        String hash = PasswordUtil.hashPassword(password);
+                        updateStudentPasswordInternal(conn, user, hash);
+                        stu.setPassword(hash);
                     }
                     return stu;
                 }
@@ -43,61 +44,45 @@ public class StudentD {
     }
 
     /**
-     * 按学号精确查找
-     * @param id 学号
-     * @return Student 对象，未找到返回 null
-     */
-    public Student findWithId(String id) throws Exception {
-        String sql = "select * from student where id = ?";
-        try (Connection conn = DBUtil.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, id);
-            try (ResultSet rs = ps.executeQuery()) {
-                return getStudent(rs);
-            }
-        }
-    }
-
-    /**
-     * 按姓名模糊搜索
-     * @param name 姓名关键词
-     * @return 匹配的学生列表
-     */
-    public ArrayList<Student> findWithName(String name) throws Exception {
-        ArrayList<Student> al = new ArrayList<>();
-        String sql = "select * from student where name like ?";
-        try (Connection conn = DBUtil.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, "%" + name + "%");
-            try (ResultSet rs = ps.executeQuery()) {
-                getMoreStudent(al, rs);
-            }
-        }
-        return al;
-    }
-
-    /**
-     * 添加学生（密码自动哈希）
-     * @return true 表示添加成功
+     * 在同一事务内创建学生档案和空成绩记录。
+     * @return 两条记录均写入成功时返回 true
      */
     public boolean insertStudent(String id, String password, String name, String sex,
                                   String school_date, String major, String email) throws Exception {
+        String hash = PasswordUtil.hashPassword(password);
         String sql = "insert into student(id, password, name, sex, school_date, major, email) values(?,?,?,?,?,?,?)";
         try (Connection conn = DBUtil.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, id);
-            ps.setString(2, PasswordUtil.hashPassword(password));
-            ps.setString(3, name);
-            ps.setString(4, sex);
-            ps.setString(5, school_date);
-            ps.setString(6, major);
-            ps.setString(7, email);
-            return ps.executeUpdate() == 1;
+             PreparedStatement student = conn.prepareStatement(sql);
+             PreparedStatement score = conn.prepareStatement("insert into score(id) values(?)")) {
+            student.setString(1, id);
+            student.setString(2, hash);
+            student.setString(3, name);
+            student.setString(4, sex);
+            student.setString(5, school_date);
+            student.setString(6, major);
+            student.setString(7, email);
+            score.setString(1, id);
+            conn.setAutoCommit(false);
+            try {
+                if (student.executeUpdate() != 1 || score.executeUpdate() != 1) {
+                    conn.rollback();
+                    return false;
+                }
+                conn.commit();
+                return true;
+            } catch (SQLException | RuntimeException failure) {
+                try {
+                    conn.rollback();
+                } catch (SQLException rollbackFailure) {
+                    failure.addSuppressed(rollbackFailure);
+                }
+                throw failure;
+            }
         }
     }
 
     /**
-     * 删除学生
+     * 删除学生。成绩由 fk_score_student 外键级联删除。
      * @param id 学号
      * @return true 表示删除成功
      */
@@ -110,59 +95,52 @@ public class StudentD {
         }
     }
 
-    /**
-     * 分页查询学生列表（不含密码字段）
-     * @param page 页码（从 1 开始）
-     * @param size 每页条数
-     * @return 学生列表
-     */
-    public ArrayList<Student> getOnePage(int page, int size) throws Exception {
-        ArrayList<Student> al = new ArrayList<>();
-        String sql = "SELECT * FROM student limit ?, ?";
+    private static final String SEARCH = " WHERE id = ? OR name LIKE ? ESCAPE '!'";
+
+    private void bindSearch(PreparedStatement ps, String key) throws SQLException {
+        ps.setString(1, key);
+        String literal = key.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+        ps.setString(2, "%" + literal + "%");
+    }
+
+    /** 学号精确匹配或姓名包含关键词，查询和总数使用相同过滤条件。 */
+    public ArrayList<Student> getOnePage(int page, int size, String key) throws SQLException {
+        String sql = "SELECT id, name, sex, school_date, major, email FROM student"
+                + (key.isBlank() ? "" : SEARCH) + " ORDER BY id LIMIT ?, ?";
+        ArrayList<Student> rows = new ArrayList<>();
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, (page - 1) * size);
-            ps.setInt(2, size);
+            if (!key.isBlank()) bindSearch(ps, key);
+            int offset = key.isBlank() ? 1 : 3;
+            ps.setLong(offset, (long) (page - 1) * size);
+            ps.setInt(offset + 1, size);
             try (ResultSet rs = ps.executeQuery()) {
-                getMoreStudent(al, rs);
+                getMoreStudent(rows, rs);
             }
         }
-        return al;
+        return rows;
     }
 
-    /**
-     * 统计学生总数
-     * @return 记录数
-     */
-    public int getStudentCount() throws Exception {
-        String sql = "select count(*) from student";
-        try (Connection conn = DBUtil.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            rs.next();
-            return rs.getInt(1);
-        }
+    public int getStudentCount() throws SQLException {
+        return getStudentCount("");
     }
 
-    /**
-     * 获取全部学生（谨慎用于大数据量场景）
-     * @return 全部学生列表
-     */
-    public ArrayList<Student> getAllStudents() throws Exception {
-        ArrayList<Student> al = new ArrayList<>();
-        String sql = "SELECT * FROM student";
+    public int getStudentCount(String key) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM student" + (key.isBlank() ? "" : SEARCH);
         try (Connection conn = DBUtil.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            getMoreStudent(al, rs);
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            if (!key.isBlank()) bindSearch(ps, key);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return rs.getInt(1);
+            }
         }
-        return al;
     }
 
     /**
      * 更新学生基本信息（姓名、性别、专业）
      */
-    public void updateStudentInfo(String id, String name, String sex, String major) throws Exception {
+    public boolean updateStudentInfo(String id, String name, String sex, String major) throws SQLException {
         String sql = "update student set name=?, sex=?, major=? where id=?";
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -170,7 +148,7 @@ public class StudentD {
             ps.setString(2, sex);
             ps.setString(3, major);
             ps.setString(4, id);
-            ps.executeUpdate();
+            return ps.executeUpdate() == 1;
         }
     }
 

@@ -1,6 +1,7 @@
 package servlet;
 
 import util.SecurityUtil;
+import util.ListPage;
 import dao.ScoreD;
 import util.LogUtil;
 import vo.Teacher;
@@ -24,14 +25,6 @@ public class update_score extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        doGet(request, response);
-    }
-
-    @Override
-    protected void doGet(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException {
-        PrintWriter out = response.getWriter();
-
         HttpSession session = request.getSession();
         Object info = session.getAttribute("info");
         if (!(info instanceof Teacher)) {
@@ -47,13 +40,16 @@ public class update_score extends HttpServlet {
         }
 
         ScoreD scoreD = new ScoreD();
+        response.setContentType("text/html;charset=UTF-8");
+        PrintWriter out = response.getWriter();
         String id = request.getParameter("stuno");
         String dataStructure = request.getParameter("dataStructure");
         String operatingSystem = request.getParameter("operatingSystem");
         String computerNetwork = request.getParameter("computerNetwork");
         String computerOrganization = request.getParameter("computerOrganization");
 
-        if (id == null || id.trim().isEmpty()) {
+        if (id == null || id.isBlank() || dataStructure == null || operatingSystem == null
+                || computerNetwork == null || computerOrganization == null) {
             out.print("<script>alert(\"没有接收到数据！\");window.location.href='"
                     + request.getContextPath() + "/one_page_score';</script>");
             return;
@@ -71,11 +67,17 @@ public class update_score extends HttpServlet {
                 return;
             }
 
-            scoreD.updateScoreInfo(id, dataStructure, operatingSystem, computerNetwork, computerOrganization);
+            if (!scoreD.updateScoreInfo(id, dataStructure.trim(), operatingSystem.trim(),
+                    computerNetwork.trim(), computerOrganization.trim())) {
+                response.sendError(HttpServletResponse.SC_NOT_FOUND, "成绩记录不存在，请刷新后重试");
+                return;
+            }
 
             String operator = ((Teacher) info).getId();
             LogUtil.log(operator, "teacher", "修改成绩", "学号:" + id);
-            response.sendRedirect(request.getContextPath() + "/one_page_score");
+            boolean single = Boolean.parseBoolean(request.getParameter("single"));
+            response.sendRedirect(request.getContextPath() + ListPage.returnTo(
+                    ListPage.scorePath(single ? id : null), request.getParameter("index")));
         } catch (Exception e) {
             LOG.severe("更新成绩失败: " + e.getMessage());
             out.print("<script>alert(\"保存失败，请稍后重试\");window.location.href='"

@@ -5,7 +5,6 @@
 --%>
 <%@ page import="vo.Student" %>
 <%@ page import="dao.ScoreD" %>
-<%@ page import="vo.Score" %>
 <%@ page import="util.SecurityUtil" %>
 <%@ page import="java.util.logging.Level" %>
 <%@ page import="java.util.logging.Logger" %>
@@ -25,6 +24,7 @@
         return;
     }
     Student student = (Student) info;
+    response.setHeader("Cache-Control", "no-store");
 %>
 <div id="page" class="container">
     <div id="header">
@@ -37,6 +37,7 @@
             <ul>
                 <li><a href="${pageContext.request.contextPath}/student/personal.jsp">个人信息</a></li>
                 <li class="current_page_item"><a href="${pageContext.request.contextPath}/student/main.jsp">成绩信息</a></li>
+                <li><a href="${pageContext.request.contextPath}/courses">选课与成绩</a></li>
                 <li><a href="${pageContext.request.contextPath}/student/announcements.jsp">公告</a></li>
                 <li><a onclick="return confirm('确认退出?');" href="${pageContext.request.contextPath}/exit">退出登录</a></li>
             </ul>
@@ -63,9 +64,7 @@
                 <%
                     try {
                         ScoreD scoD = new ScoreD();
-                        Score stu = scoD.findWithId(student.getId());
-                        String name = student.getName();
-                        String major = student.getMajor();
+                        ScoreD.ScoreWithStudent stu = scoD.findWithIdWithStudent(student.getId());
                         if (stu == null) { // 防止无成绩记录时 NPE
                 %>
                 <tr>
@@ -76,19 +75,23 @@
                 %>
                 <tr>
                     <td><%=util.SecurityUtil.escapeHtml(stu.getId())%></td>
-                    <td><%=util.SecurityUtil.escapeHtml(name)%></td>
-                    <td><%=util.SecurityUtil.escapeHtml(major)%></td>
+                    <td><%=util.SecurityUtil.escapeHtml(stu.getStudentName())%></td>
+                    <td><%=util.SecurityUtil.escapeHtml(stu.getStudentMajor())%></td>
                     <td><%=util.SecurityUtil.escapeHtml(stu.getDataStructure())%></td>
                     <td><%=util.SecurityUtil.escapeHtml(stu.getOperatingSystem())%></td>
                     <td><%=util.SecurityUtil.escapeHtml(stu.getComputerNetwork())%></td>
                     <td><%=util.SecurityUtil.escapeHtml(stu.getComputerOrganization())%></td>
-                    <!-- PDF 导出链接：将成绩数据通过 URL 参数传递到 pdf.jsp -->
-                    <td><a href="pdf.jsp?id=<%=util.SecurityUtil.escapeHtml(stu.getId())%>&name=<%=util.SecurityUtil.escapeHtml(name)%>&major=<%=util.SecurityUtil.escapeHtml(major)%>&dataStructure=<%=util.SecurityUtil.escapeHtml(stu.getDataStructure())%>&operatingSystem=<%=util.SecurityUtil.escapeHtml(stu.getOperatingSystem())%>&computerNetwork=<%=util.SecurityUtil.escapeHtml(stu.getComputerNetwork())%>&computerOrganization=<%=util.SecurityUtil.escapeHtml(stu.getComputerOrganization())%>">PDF</a></td>
+                    <td><a href="pdf.jsp" aria-label="下载个人成绩单 PDF">PDF</a></td>
                 </tr>
                 <%
                         }
                     } catch (Exception e) {
                         Logger.getLogger("student_main").log(Level.WARNING, "Failed to load score", e);
+                %>
+                <tr>
+                    <td colspan="8">成绩查询失败，请稍后刷新重试。</td>
+                </tr>
+                <%
                     }
                 %>
             </table>

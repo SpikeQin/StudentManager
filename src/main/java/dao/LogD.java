@@ -21,9 +21,15 @@ public class LogD {
      * @param detail   操作详情
      */
     public void insertLog(String userId, String userType, String action, String detail) throws Exception {
+        try (Connection conn = DBUtil.getConnection()) {
+            insertLog(conn, userId, userType, action, detail);
+        }
+    }
+
+    /** 已有事务中的业务写入和审计记录共同提交。 */
+    void insertLog(Connection conn, String userId, String userType, String action, String detail) throws SQLException {
         String sql = "INSERT INTO operation_log(user_id, user_type, action, detail) VALUES(?,?,?,?)";
-        try (Connection conn = DBUtil.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, userId);
             ps.setString(2, userType);
             ps.setString(3, action);

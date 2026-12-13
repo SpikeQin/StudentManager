@@ -1,6 +1,7 @@
 package servlet;
 
 import util.SecurityUtil;
+import util.ListPage;
 import dao.StudentD;
 import util.LogUtil;
 import vo.Teacher;
@@ -24,12 +25,7 @@ public class update_student extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        doGet(request, response);
-    }
-
-    @Override
-    protected void doGet(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException {
+        response.setContentType("text/html;charset=UTF-8");
         PrintWriter out = response.getWriter();
 
         HttpSession session = request.getSession();
@@ -51,19 +47,23 @@ public class update_student extends HttpServlet {
         String stusex = request.getParameter("stusex");
         String stumajor = request.getParameter("stumajor");
 
-        if (stuno == null || stuno.trim().isEmpty()) {
-            out.print("<script>alert(\"学号不能为空！\");window.location.href='"
-                    + request.getContextPath() + "/one_page_student';</script>");
+        if (stuno == null || stuno.isBlank() || stuname == null || stuname.isBlank()
+                || stusex == null || stumajor == null) {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "学生信息不完整");
             return;
         }
 
         try {
             StudentD studentD = new StudentD();
-            studentD.updateStudentInfo(stuno, stuname, stusex, stumajor);
+            if (!studentD.updateStudentInfo(stuno, stuname, stusex, stumajor)) {
+                response.sendError(HttpServletResponse.SC_NOT_FOUND, "学生不存在或已被删除");
+                return;
+            }
 
             String operator = ((Teacher) info).getId();
             LogUtil.log(operator, "teacher", "修改学生信息", "学号:" + stuno + " 姓名:" + stuname);
-            response.sendRedirect(request.getContextPath() + "/one_page_student");
+            response.sendRedirect(request.getContextPath() + ListPage.returnTo(
+                    ListPage.studentPath(request.getParameter("key")), request.getParameter("index")));
         } catch (Exception e) {
             LOG.severe("更新学生信息失败: " + e.getMessage());
             out.print("<script>alert(\"保存失败！\");window.location.href='"

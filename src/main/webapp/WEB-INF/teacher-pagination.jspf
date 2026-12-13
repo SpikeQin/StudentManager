@@ -1,0 +1,24 @@
+<%-- 大列表只展示当前页附近的页码，首尾页始终可达。 --%>
+<% if (listPage.pages() > 1) {
+    String link = util.SecurityUtil.escapeHtml(ListPage.pagePrefix(request.getContextPath() + request.getAttribute("pagePath")));
+    int current = listPage.index();
+    int last = listPage.pages();
+%>
+<nav class="page" aria-label="列表分页">
+    <% if (current > 1) { %>
+        <a href="<%=link%>1">首页</a>
+        <a href="<%=link%><%=current - 1%>">上一页</a>
+    <% } %>
+    <% for (int i = Math.max(1, current - 2); i <= Math.min(last, current + 2); i++) { %>
+        <% if (current == i) { %>
+            <span aria-current="page">第 <%=current%> / <%=last%> 页</span>
+        <% } else { %>
+            <a href="<%=link%><%=i%>"><%=i%></a>
+        <% } %>
+    <% } %>
+    <% if (current < last) { %>
+        <a href="<%=link%><%=current + 1%>">下一页</a>
+        <a href="<%=link%><%=last%>">末页</a>
+    <% } %>
+</nav>
+<% } %>

@@ -42,6 +42,7 @@
                 <li><a href="${pageContext.request.contextPath}/admin_dashboard?tab=teachers">教师管理</a></li>
                 <li><a href="${pageContext.request.contextPath}/one_page_student">学生管理</a></li>
                 <li><a href="${pageContext.request.contextPath}/one_page_score">成绩管理</a></li>
+                <li><a href="${pageContext.request.contextPath}/courses">课程与教学班</a></li>
                 <li><a href="${pageContext.request.contextPath}/score_statistics">统计看板</a></li>
                 <li><a href="${pageContext.request.contextPath}/teacher/announcements.jsp">公告管理</a></li>
                 <li><a onclick="return confirm('确认退出?');" href="${pageContext.request.contextPath}/exit">退出</a></li>
@@ -50,6 +51,7 @@
                 <li class="current_page_item"><a href="${pageContext.request.contextPath}/teacher/personal.jsp">个人信息</a></li>
                 <li><a href="${pageContext.request.contextPath}/one_page_student">学生管理</a></li>
                 <li><a href="${pageContext.request.contextPath}/one_page_score">成绩管理</a></li>
+                <li><a href="${pageContext.request.contextPath}/courses">课程与教学班</a></li>
                 <li><a href="${pageContext.request.contextPath}/score_statistics">统计看板</a></li>
                 <li><a href="${pageContext.request.contextPath}/teacher/announcements.jsp">公告管理</a></li>
                 <li><a onclick="return confirm('确认退出?');" href="${pageContext.request.contextPath}/exit">退出</a></li>

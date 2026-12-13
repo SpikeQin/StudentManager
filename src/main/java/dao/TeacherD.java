@@ -36,8 +36,9 @@ public class TeacherD {
                 Teacher tea = getTeacher(rs);
                 if (tea != null && PasswordUtil.verifyPassword(password, tea.getPassword())) {
                     if (PasswordUtil.needsRehash(tea.getPassword())) {
-                        updateTeacherPasswordInternal(conn, id, PasswordUtil.hashPassword(password));
-                        tea.setPassword(PasswordUtil.hashPassword(password));
+                        String hash = PasswordUtil.hashPassword(password);
+                        updateTeacherPasswordInternal(conn, id, hash);
+                        tea.setPassword(hash);
                     }
                     return tea;
                 }
